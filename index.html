@@ -60,8 +60,7 @@ body{color:var(--brown);background:linear-gradient(160deg,#FFF3F6 0%,#FFF8F0 45%
 .entry .e-ic{font-size:24px;margin-bottom:6px}
 .entry .e-t{font-size:13px;font-weight:600}
 .entry .e-s{font-size:11px;color:var(--brown-2);margin-top:2px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;overflow-x:visible;padding:2px 0 12px}
 .chip{white-space:nowrap;padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--brown-2);cursor:pointer}
 .chip.active{background:var(--pink);color:#fff;border-color:var(--pink)}
 .rec{background:#fff;border-radius:var(--r-md);padding:15px;box-shadow:var(--shadow);margin-bottom:12px;cursor:pointer}
@@ -157,6 +156,34 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 .detail-media img{width:100%;display:block;border-radius:16px}
 .detail-media video{width:100%;display:block;border-radius:16px;background:#000}
 .r-text a,.detail-text a{color:var(--pink-deep);text-decoration:underline;word-break:break-all}
+/* 多附件（写记录） */
+.attach-count{font-size:11px;color:var(--brown-2);margin:10px 2px 0;display:flex;gap:14px;flex-wrap:wrap}
+.attach-count b{color:var(--pink-deep);font-weight:700}
+.attach-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.attach-list:empty{display:none}
+.att-item{position:relative;border-radius:12px;overflow:hidden;background:#00000008;border:1px solid var(--line);aspect-ratio:1}
+.att-item img,.att-item video{width:100%;height:100%;object-fit:cover;display:block}
+.att-item .att-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:none;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+.att-item .att-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;text-shadow:0 1px 4px rgba(0,0,0,.5);pointer-events:none}
+.att-item.att-link{grid-column:1/-1;aspect-ratio:auto;display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--cream-2)}
+.att-item.att-link .att-url{flex:1;font-size:12px;color:var(--pink-deep);word-break:break-all;min-width:0}
+.att-item.att-link .att-ic{font-size:15px;flex:none}
+.att-item.att-link .att-del{position:static;flex:none;background:rgba(91,74,68,.18);color:var(--brown)}
+/* 记录列表媒体网格 */
+.r-media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px}
+.r-media-grid .rm-cell{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:1;background:#000}
+.r-media-grid .rm-cell img,.r-media-grid .rm-cell video{width:100%;height:100%;object-fit:cover;display:block}
+.r-media-grid .rm-more{position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+.r-media-links{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+.r-media-links a{font-size:12px;color:var(--pink-deep);text-decoration:underline;word-break:break-all;display:flex;gap:5px;align-items:center}
+/* 详情媒体 */
+.detail-media-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0 4px}
+.detail-media-grid .dm-cell{border-radius:14px;overflow:hidden;background:#000}
+.detail-media-grid .dm-cell img{width:100%;display:block;cursor:zoom-in}
+.detail-media-grid .dm-cell video{width:100%;display:block;background:#000}
+.detail-links{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
+.detail-links a{display:flex;gap:8px;align-items:flex-start;background:var(--cream-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--pink-deep);text-decoration:none;word-break:break-all}
+.detail-links a .dl-ic{flex:none}
 </style>
 </head>
 <body>
@@ -299,24 +326,25 @@ alter publication supabase_realtime add table public.records;</div>
       </div>
       <div class="field"><label>内容（可留空，空记录也会提醒对方）</label><textarea class="input" id="edit-text" rows="6" placeholder="写点什么……"></textarea></div>
 
-      <!-- 键盘上方小图标工具栏：图片 / 视频 / 链接 -->
+      <!-- 键盘上方小图标工具栏：图片 / 视频 / 链接（可多次添加、混合） -->
       <div class="compose-bar">
         <button type="button" class="cb-btn" onclick="pickImage()"><span class="cb-ic">🖼️</span>图片</button>
         <button type="button" class="cb-btn" onclick="pickVideo()"><span class="cb-ic">🎬</span>视频</button>
         <button type="button" class="cb-btn" onclick="toggleLinkRow()"><span class="cb-ic">🔗</span>链接</button>
       </div>
-      <input type="file" id="file-image" accept="image/*" style="display:none" onchange="onFilePicked(this,'image')">
-      <input type="file" id="file-video" accept="video/*" style="display:none" onchange="onFilePicked(this,'video')">
+      <input type="file" id="file-image" accept="image/*" multiple style="display:none" onchange="onFilesPicked(this,'image')">
+      <input type="file" id="file-video" accept="video/*" multiple style="display:none" onchange="onFilesPicked(this,'video')">
 
       <div class="link-row" id="link-row">
         <input class="input" id="link-input" type="url" placeholder="粘贴链接，如 https://…" autocomplete="off">
-        <button type="button" class="btn btn-mint btn-sm" onclick="insertLink()">插入</button>
+        <button type="button" class="btn btn-mint btn-sm" onclick="addLinkAttachment()">添加</button>
       </div>
 
-      <div class="media-preview" id="media-preview" style="display:none"></div>
+      <div class="attach-count" id="attach-count"></div>
+      <div class="attach-list" id="media-preview"></div>
       <div class="uploading-tip" id="uploading-tip">正在上传媒体到云端，请稍候…</div>
 
-      <p class="muted">点 🖼️ / 🎬 可直接打开手机图库选照片、视频，发送后随记录同步；点 🔗 粘贴链接即可，详情里可直接点开。发送后立刻写入云端，另一端实时出现；时间由数据库生成，不可改。</p>
+      <p class="muted">可多次添加、混合在一条记录里：图片最多 10 张、视频最多 5 个、链接不限。点 🖼️ / 🎬 打开手机图库选择；点 🔗 粘贴链接后「添加」。发送后随记录同步，详情可看图、播视频、点链接。</p>
     </div>
   </div>
 
@@ -606,8 +634,9 @@ var currentId = null;
 var filterKind = 'all';
 var composeKind = '文字';
 var editingId = null;
-var pendingFile = null;   /* 写记录时待上传的本地图片/视频 */
+var attachments = [];    /* 写记录多附件：{kind:'image'|'video'|'link', file?, url?, name?, size?} */
 var MEDIA_MAX = 50 * 1024 * 1024;  /* 单文件 50MB（Supabase Free 上限附近） */
+var IMG_LIMIT = 10, VID_LIMIT = 5; /* 图片最多 10 张、视频最多 5 个；链接不限 */
 var readIds = lsGet(LS.read, []) || [];
 var marks = lsGet(LS.marks, {}) || {};
 
@@ -749,6 +778,22 @@ async function loadNotes(silent, notify){
   }
 }
 
+/* 解析媒体字段：v2 存 JSON 数组 [{type,url}]；兼容旧的单值字符串 */
+function parseMedia(r){
+  if(!r) return [];
+  var raw = r.media_url;
+  if(typeof raw === 'string' && raw.trim().charAt(0) === '['){
+    try{
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)){
+        return arr.filter(function(a){ return a && a.url; })
+                  .map(function(a){ return { type:a.type || 'image', url:a.url }; });
+      }
+    }catch(e){}
+  }
+  if(raw){ return [{ type:r.media_type || 'image', url:raw }]; }
+  return [];
+}
 function normalizeRow(r){
   return {
     id: r.id,
@@ -757,6 +802,7 @@ function normalizeRow(r){
     kind: r.kind || '文字',
     media_url: r.media_url || null,
     media_type: r.media_type || null,
+    media: parseMedia(r),
     created_at: r.created_at
   };
 }
@@ -902,29 +948,58 @@ function recCard(n){
     '<div class="r-top"><div class="r-date">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) + '</div>' +
     '<div style="display:flex;gap:6px">' + badges + '</div></div>' +
     '<div class="r-text">' + escapeHtml(text) + '</div>' +
-    mediaThumb(n) +
-    (!n.media_url && n.kind && n.kind !== '文字' ? '<div class="r-media">' + escapeHtml(n.kind) + ' ×1</div>' : '') +
+    mediaGrid(n) +
+    mediaLinks(n) +
+    (!n.media || !n.media.length ? (n.kind && n.kind !== '文字' ? '<div class="r-media">' + escapeHtml(n.kind) + ' ×1</div>' : '') : '') +
   '</div>';
 }
 
-/* 列表里的媒体缩略图（视频不自动播放，点击进详情） */
-function mediaThumb(n){
-  if(!n.media_url) return '';
-  var u = escapeHtml(n.media_url);
-  if(n.media_type === 'video'){
-    return '<div class="r-media-img"><video src="' + u + '#t=0.1" preload="metadata" muted playsinline></video></div>';
-  }
-  return '<div class="r-media-img"><img src="' + u + '" alt="图片" loading="lazy"></div>';
+/* 列表媒体网格：最多展示前 3 个图片/视频，超出显示 +N */
+function mediaGrid(n){
+  var media = (n.media || []).filter(function(m){ return m.type === 'image' || m.type === 'video'; });
+  if(!media.length) return '';
+  var show = media.slice(0,3);
+  var cells = show.map(function(m, i){
+    var u = escapeHtml(m.url);
+    var inner = m.type === 'video'
+      ? '<video src="' + u + '#t=0.1" preload="metadata" muted playsinline></video>'
+      : '<img src="' + u + '" alt="图片" loading="lazy">';
+    if(i === 2 && media.length > 3) inner += '<div class="rm-more">+' + (media.length - 3) + '</div>';
+    return '<div class="rm-cell">' + inner + '</div>';
+  }).join('');
+  return '<div class="r-media-grid">' + cells + '</div>';
 }
 
-/* 详情里的媒体播放器 */
+/* 列表里的链接条目（最多 3 条，其余提示进详情） */
+function mediaLinks(n){
+  var links = (n.media || []).filter(function(m){ return m.type === 'link'; });
+  if(!links.length) return '';
+  var head = links.slice(0,3).map(function(m){
+    return '<a href="' + escapeHtml(m.url) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">🔗 ' + escapeHtml(m.url) + '</a>';
+  }).join('');
+  var more = links.length > 3 ? '<div class="r-media">还有 ' + (links.length - 3) + ' 个链接，点进详情查看</div>' : '';
+  return '<div class="r-media-links">' + head + more + '</div>';
+}
+
+/* 详情里的媒体：图片网格 + 视频播放器 + 链接列表 */
 function detailMedia(n){
-  if(!n.media_url) return '';
-  var u = escapeHtml(n.media_url);
-  if(n.media_type === 'video'){
-    return '<div class="detail-media"><video src="' + u + '" controls playsinline></video></div>';
+  var media = n.media || [];
+  var av = media.filter(function(m){ return m.type === 'image' || m.type === 'video'; });
+  var links = media.filter(function(m){ return m.type === 'link'; });
+  var html = '';
+  if(av.length){
+    html += '<div class="detail-media-grid">' + av.map(function(m){
+      var u = escapeHtml(m.url);
+      if(m.type === 'video') return '<div class="dm-cell"><video src="' + u + '" controls playsinline></video></div>';
+      return '<div class="dm-cell"><img src="' + u + '" alt="图片" onclick="window.open(this.src,\'_blank\')"></div>';
+    }).join('') + '</div>';
   }
-  return '<div class="detail-media"><img src="' + u + '" alt="图片"></div>';
+  if(links.length){
+    html += '<div class="detail-links">' + links.map(function(m){
+      return '<a href="' + escapeHtml(m.url) + '" target="_blank" rel="noopener noreferrer"><span class="dl-ic">🔗</span><span>' + escapeHtml(m.url) + '</span></a>';
+    }).join('') + '</div>';
+  }
+  return html;
 }
 
 /* 先转义再把 http(s) 链接变成可点 <a> */
@@ -999,8 +1074,13 @@ function renderAnniversary(){
 function renderRecords(){
   var kwEl = document.getElementById('rec-search');
   var kw = kwEl ? (kwEl.value || '').trim().toLowerCase() : '';
+  var kindMap = { '图片':'image', '视频':'video', '链接':'link' };
   var list = notes.filter(function(n){
     var okKind = (filterKind === 'all') || (n.kind === filterKind);
+    if(!okKind && kindMap[filterKind]){
+      var t = kindMap[filterKind];
+      okKind = (n.media || []).some(function(m){ return m.type === t; });
+    }
     var okKw = !kw || (n.content || '').toLowerCase().indexOf(kw) > -1 || (n.from_name || '').toLowerCase().indexOf(kw) > -1;
     return okKind && okKw;
   });
@@ -1060,7 +1140,7 @@ function openCompose(id){
   document.getElementById('compose-title').textContent = id ? '编辑记录' : '写一条';
   document.getElementById('compose-send').textContent = id ? '保存' : '发送';
   var text = '';
-  pendingFile = null;
+  attachments = [];
   var fi = document.getElementById('file-image'); if(fi) fi.value = '';
   var fv = document.getElementById('file-video'); if(fv) fv.value = '';
   var lr = document.getElementById('link-row'); if(lr) lr.classList.remove('show');
@@ -1069,12 +1149,15 @@ function openCompose(id){
     var n = notes.filter(function(x){ return String(x.id) === String(id); })[0];
     text = n ? n.content : '';
     composeKind = (n && n.kind) || '文字';
+    if(n && n.media && n.media.length){
+      attachments = n.media.map(function(m){ return { kind:m.type, url:m.url }; });
+    }
   }else{
     composeKind = '文字';
   }
   document.getElementById('edit-text').value = text;
   syncKindChips();
-  renderMediaPreview();
+  renderAttachments();
   go('view-compose');
 }
 
@@ -1084,55 +1167,62 @@ function syncKindChips(){
   });
 }
 
-/* ---------- 媒体工具栏：图片 / 视频 / 链接 ---------- */
+/* ---------- 媒体工具栏：图片 / 视频 / 链接（多附件、可混合、可多次添加） ---------- */
 function pickImage(){ var el = document.getElementById('file-image'); if(el) el.click(); }
 function pickVideo(){ var el = document.getElementById('file-video'); if(el) el.click(); }
 
-function onFilePicked(input, type){
-  var f = input.files && input.files[0];
-  if(!f) return;
-  var isImg = /^image\//.test(f.type);
-  var isVid = /^video\//.test(f.type);
-  if(type === 'image' && !isImg){ toast('请选择图片文件'); input.value = ''; return; }
-  if(type === 'video' && !isVid){ toast('请选择视频文件'); input.value = ''; return; }
-  if(f.size > MEDIA_MAX){ toast('文件超过 50MB，请选小一点的图片或视频'); input.value = ''; return; }
-  pendingFile = f;
-  renderMediaPreview();
+function countKind(k){ return attachments.filter(function(a){ return a.kind === k; }).length; }
+
+function onFilesPicked(input, type){
+  var files = Array.prototype.slice.call(input.files || []);
+  input.value = '';
+  if(!files.length) return;
+  var limit = type === 'image' ? IMG_LIMIT : VID_LIMIT;
+  var label = type === 'image' ? '图片' : '视频';
+  var cur = countKind(type);
+  var added = 0;
+  for(var i = 0; i < files.length; i++){
+    var f = files[i];
+    var isImg = /^image\//.test(f.type);
+    var isVid = /^video\//.test(f.type);
+    if(type === 'image' && !isImg){ toast('已跳过非图片文件：' + f.name); continue; }
+    if(type === 'video' && !isVid){ toast('已跳过非视频文件：' + f.name); continue; }
+    if(f.size > MEDIA_MAX){ toast('「' + f.name + '」超过 50MB，已跳过'); continue; }
+    if(cur + added >= limit){ toast(label + '最多 ' + limit + ' 个，已达上限'); break; }
+    attachments.push({ kind:type, file:f, url:URL.createObjectURL(f), name:f.name, size:f.size });
+    added++;
+  }
+  if(added) renderAttachments();
 }
 
-function removePendingMedia(){
-  pendingFile = null;
-  var fi = document.getElementById('file-image'); if(fi) fi.value = '';
-  var fv = document.getElementById('file-video'); if(fv) fv.value = '';
-  renderMediaPreview();
+function removeAttachment(idx){
+  var a = attachments[idx];
+  if(a && a.url && a.file){ try{ URL.revokeObjectURL(a.url); }catch(e){} }
+  attachments.splice(idx, 1);
+  renderAttachments();
 }
 
-function renderMediaPreview(){
+function renderAttachments(){
   var box = document.getElementById('media-preview');
+  var cnt = document.getElementById('attach-count');
+  if(cnt){
+    cnt.innerHTML =
+      '<span>🖼️ 图片 <b>' + countKind('image') + '</b>/' + IMG_LIMIT + '</span>' +
+      '<span>🎬 视频 <b>' + countKind('video') + '</b>/' + VID_LIMIT + '</span>' +
+      '<span>🔗 链接 <b>' + countKind('link') + '</b>（不限）</span>';
+  }
   if(!box) return;
-  if(pendingFile){
-    var url = URL.createObjectURL(pendingFile);
-    var isVid = /^video\//.test(pendingFile.type);
-    box.style.display = 'block';
-    box.innerHTML =
-      (isVid ? '<video src="' + url + '" controls playsinline></video>'
-             : '<img src="' + url + '" alt="预览">') +
-      '<button type="button" class="mp-remove" onclick="removePendingMedia()" aria-label="移除">×</button>' +
-      '<div class="mp-hint">' + escapeHtml(pendingFile.name) + ' · ' + (pendingFile.size/1024/1024).toFixed(1) + 'MB · 发送时上传</div>';
-    return;
-  }
-  /* 编辑已有记录：回显已附媒体（重新选择可替换） */
-  if(editingId){
-    var n = notes.filter(function(x){ return String(x.id) === String(editingId); })[0];
-    if(n && n.media_url){
-      box.style.display = 'block';
-      box.innerHTML = detailMedia(n) +
-        '<div class="mp-hint">已附媒体 · 重新点图片/视频可替换，发送后更新</div>';
-      return;
+  if(!attachments.length){ box.innerHTML = ''; return; }
+  box.innerHTML = attachments.map(function(a, i){
+    var del = '<button type="button" class="att-del" onclick="removeAttachment(' + i + ')" aria-label="移除">×</button>';
+    if(a.kind === 'link'){
+      return '<div class="att-item att-link"><span class="att-ic">🔗</span><span class="att-url">' + escapeHtml(a.url) + '</span>' + del + '</div>';
     }
-  }
-  box.style.display = 'none';
-  box.innerHTML = '';
+    var inner = a.kind === 'video'
+      ? '<video src="' + escapeHtml(a.url) + '#t=0.1" muted playsinline></video><span class="att-play">▶</span>'
+      : '<img src="' + escapeHtml(a.url) + '" alt="预览">';
+    return '<div class="att-item">' + inner + del + '</div>';
+  }).join('');
 }
 
 function toggleLinkRow(){
@@ -1144,26 +1234,16 @@ function toggleLinkRow(){
   }
 }
 
-function insertLink(){
+function addLinkAttachment(){
   var inp = document.getElementById('link-input');
   var url = (inp.value || '').trim();
   if(!url){ toast('先粘贴链接'); return; }
   if(!/^https?:\/\//i.test(url)){ url = 'https://' + url; }
-  var ta = document.getElementById('edit-text');
-  insertAtCursor(ta, url);
+  attachments.push({ kind:'link', url:url });
   inp.value = '';
-  if(composeKind === '文字'){ composeKind = '链接'; syncKindChips(); }
-  toast('已插入链接，详情里可点开');
-}
-
-function insertAtCursor(ta, text){
-  if(!ta) return;
-  var s = (ta.selectionStart === null || ta.selectionStart === undefined) ? ta.value.length : ta.selectionStart;
-  var e = (ta.selectionEnd === null || ta.selectionEnd === undefined) ? ta.value.length : ta.selectionEnd;
-  ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
-  var pos = s + text.length;
-  ta.focus();
-  try{ ta.setSelectionRange(pos, pos); }catch(err){}
+  var row = document.getElementById('link-row'); if(row) row.classList.remove('show');
+  renderAttachments();
+  toast('已添加链接，可继续添加');
 }
 
 /* 上传到 Supabase Storage 公共桶 records-media，返回公开 URL */
@@ -1192,36 +1272,47 @@ async function submitNote(){
   btn.disabled = true;
   btn.textContent = '处理中…';
 
-  /* 1) 若选了本地媒体，先上传 Storage */
-  var mediaUrl = null, mediaType = null;
-  if(pendingFile){
-    if(tip) tip.classList.add('show');
-    try{
-      var um = await uploadMedia(pendingFile);
-      mediaUrl = um.url; mediaType = um.type;
-    }catch(e){
-      if(tip) tip.classList.remove('show');
-      btn.disabled = false;
-      btn.textContent = editingId ? '保存' : '发送';
-      toast('媒体上传失败：' + explain(e));
-      return;
+  /* 1) 逐个上传本地图片/视频；链接与编辑保留的旧附件直接保留 */
+  var mediaArray = [];
+  var files = attachments.filter(function(a){ return a.file; });
+  try{
+    if(files.length && tip){ tip.classList.add('show'); tip.textContent = '正在上传媒体到云端，请稍候…'; }
+    var done = 0;
+    for(var i = 0; i < attachments.length; i++){
+      var a = attachments[i];
+      if(a.kind === 'link'){ mediaArray.push({ type:'link', url:a.url }); continue; }
+      if(a.file){
+        done++;
+        if(tip) tip.textContent = '正在上传 ' + done + '/' + files.length + ' …';
+        var um = await uploadMedia(a.file);
+        mediaArray.push({ type:um.type, url:um.url });
+      }else if(a.url){
+        mediaArray.push({ type:a.kind, url:a.url });
+      }
     }
     if(tip) tip.classList.remove('show');
+  }catch(e){
+    if(tip) tip.classList.remove('show');
+    btn.disabled = false;
+    btn.textContent = editingId ? '保存' : '发送';
+    toast('媒体上传失败：' + explain(e));
+    return;
   }
+
+  var hasImg = mediaArray.some(function(m){ return m.type === 'image'; });
+  var hasVid = mediaArray.some(function(m){ return m.type === 'video'; });
+  var hasLink = mediaArray.some(function(m){ return m.type === 'link'; });
+  var mediaUrl = mediaArray.length ? JSON.stringify(mediaArray) : null;
+  var mediaType = mediaArray.length ? (hasVid && hasImg ? 'mixed' : (hasVid ? 'video' : (hasImg ? 'image' : 'link'))) : null;
+  var autoKind = hasVid ? '视频' : (hasImg ? '图片' : (hasLink ? '链接' : null));
 
   var ok = false;
   try{
     if(editingId){
-      /* 编辑：有新媒体则一并更新，否则只改文字（保留原媒体） */
-      var updateObj = { content: content };
-      if(mediaUrl){
-        updateObj.media_url = mediaUrl;
-        updateObj.media_type = mediaType;
-        updateObj.kind = (mediaType === 'video') ? '视频' : '图片';
-      }
+      var updateObj = { content:content };
+      if(mediaUrl){ updateObj.media_url = mediaUrl; updateObj.media_type = mediaType; if(autoKind) updateObj.kind = autoKind; }
       var up = await sb.from('records').update(updateObj).eq('id', editingId);
       if(up.error && /media_url|media_type|column/i.test(up.error.message||'')){
-        /* 媒体列未就绪：退回只更新 content */
         up = await sb.from('records').update({ content:content }).eq('id', editingId);
       }
       if(up.error){ toast(explain(up.error)); }
@@ -1229,19 +1320,17 @@ async function submitNote(){
         notes = notes.map(function(n){
           if(String(n.id) !== String(editingId)) return n;
           var merged = Object.assign({}, n, { content:content });
-          if(mediaUrl){ merged.media_url = mediaUrl; merged.media_type = mediaType; merged.kind = updateObj.kind; }
+          if(mediaUrl){ merged.media_url = mediaUrl; merged.media_type = mediaType; merged.media = mediaArray; if(autoKind) merged.kind = autoKind; }
           return merged;
         });
         ok = true;
         toast('已保存，对方刷新即见');
       }
     }else{
-      var kind = composeKind;
-      if(mediaUrl){ kind = (mediaType === 'video') ? '视频' : '图片'; }
+      var kind = autoKind || composeKind;
       var payload = { content: content, from_name: nickname(), kind: kind };
       if(mediaUrl){ payload.media_url = mediaUrl; payload.media_type = mediaType; }
       var ins = await sb.from('records').insert([payload]).select();
-      /* 列缺失容错：先去掉媒体字段，再退到无 kind 的老表写法 */
       if(ins.error && /media_url|media_type|column/i.test(ins.error.message || '')){
         var pMedia = { content: content, from_name: nickname(), kind: kind };
         ins = await sb.from('records').insert([pMedia]).select();
@@ -1259,12 +1348,12 @@ async function submitNote(){
           if(!notes.some(function(n){ return String(n.id) === String(row.id); })) notes.unshift(row);
         }
         ok = true;
-        toast(mediaUrl ? '已发送 · 图片/视频随记录同步' : '已发送 · 对方会实时收到');
+        toast(mediaArray.length ? '已发送 · 图片/视频/链接随记录同步' : '已发送 · 对方会实时收到');
         document.getElementById('edit-text').value = '';
-        pendingFile = null;
+        attachments = [];
         var fi0 = document.getElementById('file-image'); if(fi0) fi0.value = '';
         var fv0 = document.getElementById('file-video'); if(fv0) fv0.value = '';
-        renderMediaPreview();
+        renderAttachments();
         renderAll();
       }
     }
