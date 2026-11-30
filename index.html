@@ -136,6 +136,27 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 .auth-demo{margin-top:10px;font-size:12px;color:#b3a6b3;cursor:pointer;text-decoration:underline;}
 .auth-gate.shake .auth-card{animation:authShake .4s;}
 @keyframes authShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+/* 写记录工具栏（键盘上方小图标） */
+.compose-bar{display:flex;align-items:stretch;gap:8px;margin-top:14px;padding-top:13px;border-top:1px dashed var(--line)}
+.cb-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--cream-2);border:1px solid var(--line);border-radius:14px;padding:9px 4px;font-size:11px;color:var(--brown);cursor:pointer;flex:1;min-width:0;transition:transform .15s var(--spring)}
+.cb-btn .cb-ic{font-size:21px;line-height:1}
+.cb-btn:active{transform:scale(.93)}
+.link-row{display:none;gap:8px;margin-top:10px;align-items:center}
+.link-row.show{display:flex}
+.link-row .input{flex:1;padding:10px 12px;font-size:13px}
+.media-preview{margin-top:12px;position:relative;border-radius:14px;overflow:hidden;background:#00000008;border:1px solid var(--line)}
+.media-preview img,.media-preview video{display:block;width:100%;max-height:280px;object-fit:contain;background:#000}
+.media-preview .mp-remove{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;border:none;font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.media-preview .mp-hint{padding:8px 12px;font-size:11px;color:var(--brown-2);background:#fff;word-break:break-all}
+.uploading-tip{font-size:12px;color:var(--pink-deep);margin-top:10px;display:none}
+.uploading-tip.show{display:block}
+.rec .r-media-img{margin-top:9px;border-radius:12px;overflow:hidden;max-height:230px;background:#000}
+.rec .r-media-img img{width:100%;display:block;object-fit:cover;max-height:230px}
+.rec .r-media-img video{width:100%;display:block;max-height:230px;background:#000}
+.detail-media{margin:12px 0 4px;border-radius:16px;overflow:hidden}
+.detail-media img{width:100%;display:block;border-radius:16px}
+.detail-media video{width:100%;display:block;border-radius:16px;background:#000}
+.r-text a,.detail-text a{color:var(--pink-deep);text-decoration:underline;word-break:break-all}
 </style>
 </head>
 <body>
@@ -266,7 +287,7 @@ alter publication supabase_realtime add table public.records;</div>
   <div class="view" id="view-compose">
     <div class="topbar"><div class="icon-btn back" onclick="go('view-records')">‹</div><div class="title" id="compose-title">写一条</div><button class="btn btn-mint btn-sm" id="compose-send" onclick="submitNote()">发送</button></div>
     <div class="card">
-      <div class="field"><label>这条记录的类型（只是标签，本期不传真实文件）</label>
+      <div class="field"><label>类型标签（选了图片 / 视频会自动归类，也可手动选）</label>
         <div class="kindbar" id="kindbar">
           <div class="chip active" data-k="文字">文字</div>
           <div class="chip" data-k="图片">🖼️ 图片</div>
@@ -277,7 +298,25 @@ alter publication supabase_realtime add table public.records;</div>
         </div>
       </div>
       <div class="field"><label>内容（可留空，空记录也会提醒对方）</label><textarea class="input" id="edit-text" rows="6" placeholder="写点什么……"></textarea></div>
-      <p class="muted">发送后立刻写入云端，另一端通过实时监听自动出现，不需要刷新页面；时间由数据库生成，不可改。</p>
+
+      <!-- 键盘上方小图标工具栏：图片 / 视频 / 链接 -->
+      <div class="compose-bar">
+        <button type="button" class="cb-btn" onclick="pickImage()"><span class="cb-ic">🖼️</span>图片</button>
+        <button type="button" class="cb-btn" onclick="pickVideo()"><span class="cb-ic">🎬</span>视频</button>
+        <button type="button" class="cb-btn" onclick="toggleLinkRow()"><span class="cb-ic">🔗</span>链接</button>
+      </div>
+      <input type="file" id="file-image" accept="image/*" style="display:none" onchange="onFilePicked(this,'image')">
+      <input type="file" id="file-video" accept="video/*" style="display:none" onchange="onFilePicked(this,'video')">
+
+      <div class="link-row" id="link-row">
+        <input class="input" id="link-input" type="url" placeholder="粘贴链接，如 https://…" autocomplete="off">
+        <button type="button" class="btn btn-mint btn-sm" onclick="insertLink()">插入</button>
+      </div>
+
+      <div class="media-preview" id="media-preview" style="display:none"></div>
+      <div class="uploading-tip" id="uploading-tip">正在上传媒体到云端，请稍候…</div>
+
+      <p class="muted">点 🖼️ / 🎬 可直接打开手机图库选照片、视频，发送后随记录同步；点 🔗 粘贴链接即可，详情里可直接点开。发送后立刻写入云端，另一端实时出现；时间由数据库生成，不可改。</p>
     </div>
   </div>
 
@@ -343,6 +382,7 @@ alter publication supabase_realtime add table public.records;</div>
         <li>记录写入 Supabase 云端，双方共用一份数据。</li>
         <li>实时同步：对方发送后本端自动出现，无需刷新；断线有轮询兜底。</li>
         <li>类型标签（文字 / 图片 / 视频 / 音乐 / 语音 / 链接）+ 关键词搜索 + 按昵称检索。</li>
+        <li>写记录时可点工具栏图标直接选手机图库的图片 / 视频上传并随记录同步；链接可粘贴插入、详情可点开。</li>
         <li>详情查看、任何一方编辑、删除（云端直接删除）。</li>
         <li>「新」标记与主页红点，按本机独立计算。</li>
       </ul>
@@ -354,7 +394,7 @@ alter publication supabase_realtime add table public.records;</div>
         <li>邀请码绑定与解绑、解绑后 30 天数据冻结。</li>
         <li>整条记录删除的双方确认、待删除箱、回收站 3 天。</li>
         <li>编辑历史 5 个版本快照与双方确认回滚。</li>
-        <li>真实图片 / 视频 / 音乐 / 语音上传播放，现只有类型标签。</li>
+        <li>音乐 / 语音的真实上传与播放仍只有类型标签；图片 / 视频已可真实上传、列表缩略图与详情播放。</li>
         <li>日历标记云端同步、自动重复、双方确认删除。</li>
       </ul>
     </div>
@@ -404,7 +444,7 @@ alter publication supabase_realtime add table public.records;</div>
       <ul>
         <li>聊天功能、系统推送通知。</li>
         <li>每日打卡功能。</li>
-        <li>图片 / 视频 / 音乐 / 语音的真实上传与播放（需要 Supabase Storage）。</li>
+        <li>音乐 / 语音的真实上传与播放（图片 / 视频已支持，音乐 / 语音仍待做）。</li>
       </ul>
     </div>
   </div>
@@ -566,6 +606,8 @@ var currentId = null;
 var filterKind = 'all';
 var composeKind = '文字';
 var editingId = null;
+var pendingFile = null;   /* 写记录时待上传的本地图片/视频 */
+var MEDIA_MAX = 50 * 1024 * 1024;  /* 单文件 50MB（Supabase Free 上限附近） */
 var readIds = lsGet(LS.read, []) || [];
 var marks = lsGet(LS.marks, {}) || {};
 
@@ -713,6 +755,8 @@ function normalizeRow(r){
     content: (r.content === null || r.content === undefined) ? '' : String(r.content),
     from_name: r.from_name || '匿名',
     kind: r.kind || '文字',
+    media_url: r.media_url || null,
+    media_type: r.media_type || null,
     created_at: r.created_at
   };
 }
@@ -858,8 +902,38 @@ function recCard(n){
     '<div class="r-top"><div class="r-date">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) + '</div>' +
     '<div style="display:flex;gap:6px">' + badges + '</div></div>' +
     '<div class="r-text">' + escapeHtml(text) + '</div>' +
-    (n.kind && n.kind !== '文字' ? '<div class="r-media">' + escapeHtml(n.kind) + ' ×1</div>' : '') +
+    mediaThumb(n) +
+    (!n.media_url && n.kind && n.kind !== '文字' ? '<div class="r-media">' + escapeHtml(n.kind) + ' ×1</div>' : '') +
   '</div>';
+}
+
+/* 列表里的媒体缩略图（视频不自动播放，点击进详情） */
+function mediaThumb(n){
+  if(!n.media_url) return '';
+  var u = escapeHtml(n.media_url);
+  if(n.media_type === 'video'){
+    return '<div class="r-media-img"><video src="' + u + '#t=0.1" preload="metadata" muted playsinline></video></div>';
+  }
+  return '<div class="r-media-img"><img src="' + u + '" alt="图片" loading="lazy"></div>';
+}
+
+/* 详情里的媒体播放器 */
+function detailMedia(n){
+  if(!n.media_url) return '';
+  var u = escapeHtml(n.media_url);
+  if(n.media_type === 'video'){
+    return '<div class="detail-media"><video src="' + u + '" controls playsinline></video></div>';
+  }
+  return '<div class="detail-media"><img src="' + u + '" alt="图片"></div>';
+}
+
+/* 先转义再把 http(s) 链接变成可点 <a> */
+function linkify(s){
+  var safe = escapeHtml(s);
+  return safe.replace(/(https?:\/\/[^\s<]+)/g, function(url){
+    var clean = url.replace(/[.,!?;，。！？；）)】\]]+$/,'');
+    return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer">' + clean + '</a>';
+  });
 }
 
 function escapeHtml(s){
@@ -953,8 +1027,9 @@ function renderDetail(){
   box.innerHTML =
     '<div class="r-date" style="margin-bottom:8px">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) +
       ' · <span class="tag mint">' + escapeHtml(n.kind || '文字') + '</span></div>' +
-    '<div style="font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word">' +
-      (n.content && n.content.trim() ? escapeHtml(n.content) : '<span class="muted">空记录</span>') + '</div>' +
+    detailMedia(n) +
+    '<div class="detail-text" style="font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word">' +
+      (n.content && n.content.trim() ? linkify(n.content) : '<span class="muted">空记录</span>') + '</div>' +
     '<p class="muted" style="margin-top:14px">ID ' + escapeHtml(String(n.id)) + '</p>';
 }
 
@@ -985,6 +1060,11 @@ function openCompose(id){
   document.getElementById('compose-title').textContent = id ? '编辑记录' : '写一条';
   document.getElementById('compose-send').textContent = id ? '保存' : '发送';
   var text = '';
+  pendingFile = null;
+  var fi = document.getElementById('file-image'); if(fi) fi.value = '';
+  var fv = document.getElementById('file-video'); if(fv) fv.value = '';
+  var lr = document.getElementById('link-row'); if(lr) lr.classList.remove('show');
+  var li = document.getElementById('link-input'); if(li) li.value = '';
   if(id){
     var n = notes.filter(function(x){ return String(x.id) === String(id); })[0];
     text = n ? n.content : '';
@@ -994,6 +1074,7 @@ function openCompose(id){
   }
   document.getElementById('edit-text').value = text;
   syncKindChips();
+  renderMediaPreview();
   go('view-compose');
 }
 
@@ -1003,35 +1084,170 @@ function syncKindChips(){
   });
 }
 
+/* ---------- 媒体工具栏：图片 / 视频 / 链接 ---------- */
+function pickImage(){ var el = document.getElementById('file-image'); if(el) el.click(); }
+function pickVideo(){ var el = document.getElementById('file-video'); if(el) el.click(); }
+
+function onFilePicked(input, type){
+  var f = input.files && input.files[0];
+  if(!f) return;
+  var isImg = /^image\//.test(f.type);
+  var isVid = /^video\//.test(f.type);
+  if(type === 'image' && !isImg){ toast('请选择图片文件'); input.value = ''; return; }
+  if(type === 'video' && !isVid){ toast('请选择视频文件'); input.value = ''; return; }
+  if(f.size > MEDIA_MAX){ toast('文件超过 50MB，请选小一点的图片或视频'); input.value = ''; return; }
+  pendingFile = f;
+  renderMediaPreview();
+}
+
+function removePendingMedia(){
+  pendingFile = null;
+  var fi = document.getElementById('file-image'); if(fi) fi.value = '';
+  var fv = document.getElementById('file-video'); if(fv) fv.value = '';
+  renderMediaPreview();
+}
+
+function renderMediaPreview(){
+  var box = document.getElementById('media-preview');
+  if(!box) return;
+  if(pendingFile){
+    var url = URL.createObjectURL(pendingFile);
+    var isVid = /^video\//.test(pendingFile.type);
+    box.style.display = 'block';
+    box.innerHTML =
+      (isVid ? '<video src="' + url + '" controls playsinline></video>'
+             : '<img src="' + url + '" alt="预览">') +
+      '<button type="button" class="mp-remove" onclick="removePendingMedia()" aria-label="移除">×</button>' +
+      '<div class="mp-hint">' + escapeHtml(pendingFile.name) + ' · ' + (pendingFile.size/1024/1024).toFixed(1) + 'MB · 发送时上传</div>';
+    return;
+  }
+  /* 编辑已有记录：回显已附媒体（重新选择可替换） */
+  if(editingId){
+    var n = notes.filter(function(x){ return String(x.id) === String(editingId); })[0];
+    if(n && n.media_url){
+      box.style.display = 'block';
+      box.innerHTML = detailMedia(n) +
+        '<div class="mp-hint">已附媒体 · 重新点图片/视频可替换，发送后更新</div>';
+      return;
+    }
+  }
+  box.style.display = 'none';
+  box.innerHTML = '';
+}
+
+function toggleLinkRow(){
+  var row = document.getElementById('link-row');
+  if(!row) return;
+  row.classList.toggle('show');
+  if(row.classList.contains('show')){
+    setTimeout(function(){ var i = document.getElementById('link-input'); if(i) i.focus(); }, 80);
+  }
+}
+
+function insertLink(){
+  var inp = document.getElementById('link-input');
+  var url = (inp.value || '').trim();
+  if(!url){ toast('先粘贴链接'); return; }
+  if(!/^https?:\/\//i.test(url)){ url = 'https://' + url; }
+  var ta = document.getElementById('edit-text');
+  insertAtCursor(ta, url);
+  inp.value = '';
+  if(composeKind === '文字'){ composeKind = '链接'; syncKindChips(); }
+  toast('已插入链接，详情里可点开');
+}
+
+function insertAtCursor(ta, text){
+  if(!ta) return;
+  var s = (ta.selectionStart === null || ta.selectionStart === undefined) ? ta.value.length : ta.selectionStart;
+  var e = (ta.selectionEnd === null || ta.selectionEnd === undefined) ? ta.value.length : ta.selectionEnd;
+  ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+  var pos = s + text.length;
+  ta.focus();
+  try{ ta.setSelectionRange(pos, pos); }catch(err){}
+}
+
+/* 上传到 Supabase Storage 公共桶 records-media，返回公开 URL */
+async function uploadMedia(file){
+  if(!sb) throw new Error('未连接云端');
+  var rawExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,5);
+  var ext = rawExt || ( /^video\//.test(file.type) ? 'mp4' : 'jpg' );
+  var path = 'media/' + Date.now() + '-' + Math.random().toString(36).slice(2,10) + '.' + ext;
+  var up = await sb.storage.from('records-media').upload(path, file, {
+    cacheControl: '3600',
+    upsert: false,
+    contentType: file.type || undefined
+  });
+  if(up.error) throw up.error;
+  var pub = sb.storage.from('records-media').getPublicUrl(path);
+  return { url: pub.data.publicUrl, type: /^video\//.test(file.type) ? 'video' : 'image' };
+}
+
 async function submitNote(){
   if(demo){ toast('演示模式不能发送，先配置 Supabase'); return; }
   if(!sb){ toast('还没连接云端，去「我的」检查配置'); return; }
 
   var content = document.getElementById('edit-text').value || '';
   var btn = document.getElementById('compose-send');
+  var tip = document.getElementById('uploading-tip');
   btn.disabled = true;
   btn.textContent = '处理中…';
+
+  /* 1) 若选了本地媒体，先上传 Storage */
+  var mediaUrl = null, mediaType = null;
+  if(pendingFile){
+    if(tip) tip.classList.add('show');
+    try{
+      var um = await uploadMedia(pendingFile);
+      mediaUrl = um.url; mediaType = um.type;
+    }catch(e){
+      if(tip) tip.classList.remove('show');
+      btn.disabled = false;
+      btn.textContent = editingId ? '保存' : '发送';
+      toast('媒体上传失败：' + explain(e));
+      return;
+    }
+    if(tip) tip.classList.remove('show');
+  }
 
   var ok = false;
   try{
     if(editingId){
-      var up = await sb.from('records').update({ content:content }).eq('id', editingId);
-      if(up.error && /Could not find the 'kind'|column/i.test(up.error.message||'')) {
-        /* 表结构没有额外列时，退回只更新 content */
+      /* 编辑：有新媒体则一并更新，否则只改文字（保留原媒体） */
+      var updateObj = { content: content };
+      if(mediaUrl){
+        updateObj.media_url = mediaUrl;
+        updateObj.media_type = mediaType;
+        updateObj.kind = (mediaType === 'video') ? '视频' : '图片';
+      }
+      var up = await sb.from('records').update(updateObj).eq('id', editingId);
+      if(up.error && /media_url|media_type|column/i.test(up.error.message||'')){
+        /* 媒体列未就绪：退回只更新 content */
+        up = await sb.from('records').update({ content:content }).eq('id', editingId);
       }
       if(up.error){ toast(explain(up.error)); }
       else{
         notes = notes.map(function(n){
-          return String(n.id) === String(editingId) ? Object.assign({}, n, { content:content }) : n;
+          if(String(n.id) !== String(editingId)) return n;
+          var merged = Object.assign({}, n, { content:content });
+          if(mediaUrl){ merged.media_url = mediaUrl; merged.media_type = mediaType; merged.kind = updateObj.kind; }
+          return merged;
         });
         ok = true;
         toast('已保存，对方刷新即见');
       }
     }else{
-      var payload = { content: content, from_name: nickname(), kind: composeKind };
+      var kind = composeKind;
+      if(mediaUrl){ kind = (mediaType === 'video') ? '视频' : '图片'; }
+      var payload = { content: content, from_name: nickname(), kind: kind };
+      if(mediaUrl){ payload.media_url = mediaUrl; payload.media_type = mediaType; }
       var ins = await sb.from('records').insert([payload]).select();
+      /* 列缺失容错：先去掉媒体字段，再退到无 kind 的老表写法 */
+      if(ins.error && /media_url|media_type|column/i.test(ins.error.message || '')){
+        var pMedia = { content: content, from_name: nickname(), kind: kind };
+        ins = await sb.from('records').insert([pMedia]).select();
+        if(!ins.error && mediaUrl){ toast('文字已发送；媒体字段未就绪，媒体未关联'); }
+      }
       if(ins.error && /Could not find the 'kind' column|schema cache/i.test(ins.error.message || '')){
-        /* 老表没有 kind 列：退回三字段写法 */
         var p2 = { content: content, from_name: nickname() };
         ins = await sb.from('records').insert([p2]).select();
       }
@@ -1043,8 +1259,12 @@ async function submitNote(){
           if(!notes.some(function(n){ return String(n.id) === String(row.id); })) notes.unshift(row);
         }
         ok = true;
-        toast('已发送 · 对方会实时收到');
+        toast(mediaUrl ? '已发送 · 图片/视频随记录同步' : '已发送 · 对方会实时收到');
         document.getElementById('edit-text').value = '';
+        pendingFile = null;
+        var fi0 = document.getElementById('file-image'); if(fi0) fi0.value = '';
+        var fv0 = document.getElementById('file-video'); if(fv0) fv0.value = '';
+        renderMediaPreview();
         renderAll();
       }
     }
