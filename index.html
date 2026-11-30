@@ -128,24 +128,30 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 .auth-logo{font-size:40px;line-height:1;margin-bottom:10px;}
 .auth-title{font-size:21px;font-weight:800;color:#3a2b3a;}
 .auth-sub{font-size:13px;color:#9a8a9a;margin:6px 0 18px;}
-.auth-card .input{text-align:center;font-size:16px;letter-spacing:1px;margin-bottom:10px;}
+.auth-card .input{text-align:left;font-size:15px;letter-spacing:.3px;margin-bottom:10px;}
 .auth-err{color:#e0526b;font-size:13px;min-height:18px;margin-bottom:8px;}
 .auth-hint{font-size:11px;color:#b3a6b3;margin-top:14px;line-height:1.6;}
+.auth-switch{margin-top:12px;font-size:13px;color:#8a7a8a;}
+.auth-switch a{color:#e0526b;font-weight:700;cursor:pointer;}
+.auth-demo{margin-top:10px;font-size:12px;color:#b3a6b3;cursor:pointer;text-decoration:underline;}
 .auth-gate.shake .auth-card{animation:authShake .4s;}
 @keyframes authShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 </style>
 </head>
 <body>
-<!-- ========== 访问密码门 ========== -->
+<!-- ========== 邮箱登录门 ========== -->
 <div id="auth-gate" class="auth-gate">
-  <form class="auth-card" id="auth-form" onsubmit="unlockApp(event);return false;">
+  <form class="auth-card" id="auth-form" onsubmit="submitAuth(event);return false;">
     <div class="auth-logo">👩‍❤️‍👨</div>
     <div class="auth-title">情侣小窝</div>
-    <div class="auth-sub">请输入访问密码</div>
-    <input class="input" id="auth-pwd" type="password" autocomplete="current-password" placeholder="访问密码">
+    <div class="auth-sub" id="auth-sub">登录后同步你们的记录</div>
+    <input class="input" id="auth-email" type="email" autocomplete="email" placeholder="邮箱">
+    <input class="input" id="auth-pwd" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
     <div class="auth-err" id="auth-err"></div>
-    <button class="btn btn-mint btn-block" type="submit">进入</button>
-    <div class="auth-hint">两人共用同一个密码 · 解锁后本设备记住，可在「我的」里锁定</div>
+    <button class="btn btn-mint btn-block" id="auth-submit" type="submit">登录</button>
+    <div class="auth-switch" id="auth-switch">没有账号？<a id="auth-toggle" onclick="toggleAuthMode()">注册</a></div>
+    <div class="auth-demo" onclick="enterDemo()">先看演示数据（不联网）</div>
+    <div class="auth-hint">两人用各自邮箱登录 · 数据在云端实时同步</div>
   </form>
 </div>
 <div class="phone">
@@ -316,9 +322,9 @@ alter publication supabase_realtime add table public.records;</div>
     </div>
 
     <div class="card">
-      <h3>🔒 访问保护</h3>
-      <p class="muted">打开网页需输入访问密码。在共用设备上用完可点下方按钮锁定，下次打开要重新输密码。</p>
-      <button class="btn btn-soft btn-sm" onclick="lockApp()">立即锁定</button>
+      <h3>🚪 账号与退出</h3>
+      <p class="muted">当前使用邮箱登录，记录仅登录账号可读写。在共用设备上用完可退出登录，下次打开需重新登录。</p>
+      <button class="btn btn-soft btn-sm" onclick="logout()">退出登录</button>
     </div>
 
     <div class="card">
@@ -458,37 +464,96 @@ function lsSet(k, v){
   try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
 }
 
-/* ---------- 访问密码门（前端共用口令，防普通访客；非服务端鉴权） ---------- */
-var AUTH_HASH = '0c50d00611184974678e5d25dcc1a4751998f4bd784664e2d86b63d1f70db978'; /* 初始口令 couple520 的 SHA-256；改口令需替换此哈希并重新部署 */
-function sha256Hex(text){
-  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function(buf){
-    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+/* ---------- 邮箱登录（Supabase Auth，服务端校验） ---------- */
+var authMode = 'login';   /* login | register */
+function ensureClient(){
+  if(sb) return sb;
+  var cfg = lsGet(LS.cfg, null) || DEFAULT_CFG;
+  if(!window.supabase){ toast('Supabase 库没加载成功，检查网络后刷新'); return null; }
+  sb = window.supabase.createClient(cfg.url, cfg.key, {
+    auth:{ persistSession:true, autoRefreshToken:true }
   });
+  return sb;
 }
-function unlockApp(e){
-  if(e && e.preventDefault) e.preventDefault();
-  var pwd = (document.getElementById('auth-pwd').value || '').trim();
-  var errEl = document.getElementById('auth-err');
+function toggleAuthMode(){
+  authMode = (authMode === 'login') ? 'register' : 'login';
+  var sub = document.getElementById('auth-sub');
+  var btn = document.getElementById('auth-submit');
+  var sw = document.getElementById('auth-switch');
+  var pwd = document.getElementById('auth-pwd');
+  var err = document.getElementById('auth-err');
+  if(err) err.textContent = '';
+  if(authMode === 'login'){
+    if(sub) sub.textContent = '登录后同步你们的记录';
+    if(btn) btn.textContent = '登录';
+    if(sw) sw.innerHTML = '没有账号？<a id="auth-toggle" onclick="toggleAuthMode()">注册</a>';
+    if(pwd) pwd.setAttribute('autocomplete','current-password');
+  }else{
+    if(sub) sub.textContent = '用邮箱注册一个账号（无需手机验证）';
+    if(btn) btn.textContent = '注册并进入';
+    if(sw) sw.innerHTML = '已有账号？<a id="auth-toggle" onclick="toggleAuthMode()">登录</a>';
+    if(pwd) pwd.setAttribute('autocomplete','new-password');
+  }
+}
+function showAuthGate(){
   var gate = document.getElementById('auth-gate');
-  if(!pwd){ if(errEl) errEl.textContent = '请输入密码'; return; }
-  sha256Hex(pwd).then(function(h){
-    if(h === AUTH_HASH){
-      lsSet(LS.auth, { ok:true, ts:Date.now() });
-      if(gate) gate.style.display = 'none';
-      bootApp();
-    }else{
-      if(errEl) errEl.textContent = '密码不对，再试一次';
-      var inp = document.getElementById('auth-pwd');
-      if(inp){ inp.value = ''; inp.focus(); }
-      if(gate){ gate.classList.remove('shake'); void gate.offsetWidth; gate.classList.add('shake'); }
-    }
-  }).catch(function(){
-    if(errEl) errEl.textContent = '当前浏览器不支持加密校验，请用最新版 Chrome / Edge / Safari 打开';
-  });
+  if(gate) gate.style.display = 'flex';
 }
-function lockApp(){
-  try{ localStorage.removeItem(LS.auth); }catch(e){}
-  location.reload();
+function hideAuthGate(){
+  var gate = document.getElementById('auth-gate');
+  if(gate) gate.style.display = 'none';
+}
+function authErrText(err){
+  var m = (err && err.message) || '';
+  if(/invalid login credentials/i.test(m)) return '邮箱或密码错误';
+  if(/already registered|user already exists/i.test(m)) return '该邮箱已注册，请直接登录';
+  if(/email not confirmed/i.test(m)) return '邮箱尚未验证，请先查收验证邮件';
+  if(/password/i.test(m)) return '密码不符合要求（至少 6 位）';
+  return m || '登录失败';
+}
+function submitAuth(e){
+  if(e && e.preventDefault) e.preventDefault();
+  var email = (document.getElementById('auth-email').value || '').trim().toLowerCase();
+  var pwd = document.getElementById('auth-pwd').value || '';
+  var errEl = document.getElementById('auth-err');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ if(errEl) errEl.textContent = '请输入正确的邮箱'; return; }
+  if(pwd.length < 6){ if(errEl) errEl.textContent = '密码至少 6 位'; return; }
+  var client = ensureClient();
+  if(!client) return;
+  var btn = document.getElementById('auth-submit');
+  if(btn){ btn.disabled = true; btn.textContent = authMode === 'login' ? '登录中…' : '注册中…'; }
+  var done = function(){ if(btn){ btn.disabled = false; btn.textContent = authMode === 'login' ? '登录' : '注册并进入'; } };
+  var fail = function(msg){
+    done();
+    if(errEl) errEl.textContent = msg || '操作失败，请重试';
+    var gate = document.getElementById('auth-gate');
+    if(gate){ gate.classList.remove('shake'); void gate.offsetWidth; gate.classList.add('shake'); }
+  };
+  if(authMode === 'login'){
+    client.auth.signInWithPassword({ email:email, password:pwd }).then(function(res){
+      if(res.error){ fail(authErrText(res.error)); return; }
+      onAuthed();
+    }).catch(function(){ fail('网络异常，请重试'); });
+  }else{
+    client.auth.signUp({ email:email, password:pwd }).then(function(res){
+      if(res.error){ fail(authErrText(res.error)); return; }
+      if(res.data && res.data.session){ onAuthed(); }
+      else { done(); if(errEl) errEl.textContent = '注册成功，请查收邮箱验证邮件后再登录'; }
+    }).catch(function(){ fail('网络异常，请重试'); });
+  }
+}
+function onAuthed(){
+  hideAuthGate();
+  bootApp();
+}
+function logout(){
+  var client = ensureClient();
+  var done = function(){ try{ localStorage.removeItem(LS.auth); }catch(e){} location.reload(); };
+  if(client){ client.auth.signOut().then(done).catch(done); } else { done(); }
+}
+function enterDemo(){
+  hideAuthGate();
+  startDemo();
 }
 
 var sb = null;
@@ -566,9 +631,11 @@ function connect(notify){
   demo = false;
   setConn('connecting', '连接中…');
   try{
-    sb = window.supabase.createClient(cfg.url, cfg.key, {
-      auth:{ persistSession:false, autoRefreshToken:false }
-    });
+    if(!sb){
+      sb = window.supabase.createClient(cfg.url, cfg.key, {
+        auth:{ persistSession:true, autoRefreshToken:true }
+      });
+    }
   }catch(e){
     setConn('bad', '初始化失败');
     toast('初始化失败：' + (e && e.message || e));
@@ -1113,13 +1180,17 @@ function bootApp(){
 }
 
 (function init(){
-  var auth = lsGet(LS.auth, null);
-  if(auth && auth.ok){
-    var gate = document.getElementById('auth-gate');
-    if(gate) gate.style.display = 'none';
-    bootApp();
-  }
-  /* 未解锁：保持密码门显示且不连接云端；输入正确后由 unlockApp() 调用 bootApp() */
+  var client = ensureClient();
+  if(!client){ return; }
+  client.auth.getSession().then(function(res){
+    var session = res && res.data && res.data.session;
+    if(session){
+      hideAuthGate();
+      bootApp();
+    }else{
+      showAuthGate();
+    }
+  }).catch(function(){ showAuthGate(); });
 })();
 </script>
 </body>
