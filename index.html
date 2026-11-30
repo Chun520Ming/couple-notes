@@ -184,6 +184,24 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 .detail-links{display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
 .detail-links a{display:flex;gap:8px;align-items:flex-start;background:var(--cream-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--pink-deep);text-decoration:none;word-break:break-all}
 .detail-links a .dl-ic{flex:none}
+/* 记录多选类型标签 */
+.r-kinds{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.r-kind-tag{font-size:11px;color:var(--pink-deep);background:var(--pink-soft);border-radius:999px;padding:2px 10px;font-weight:600}
+/* 日历云端事件 */
+.cal-nav{display:flex;gap:6px}
+.cal-nav-btn{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--brown);font-size:15px;line-height:1;cursor:pointer}
+.cal-day.sel{border:1.5px solid var(--pink-deep);background:var(--pink-soft)}
+.cal-day .m-dots{display:flex;gap:2px;margin-top:2px}
+.cal-day .m-dots i{width:4px;height:4px;border-radius:50%;background:var(--pink-deep);display:block}
+.cal-ev{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
+.cal-ev:last-child{border-bottom:none}
+.cal-ev .ce-date{flex:none;font-size:11px;color:var(--pink-deep);background:var(--pink-soft);border-radius:8px;padding:3px 8px;font-weight:700;white-space:nowrap}
+.cal-ev .ce-body{flex:1;min-width:0}
+.cal-ev .ce-title{font-size:13.5px;font-weight:700;color:var(--brown);word-break:break-word}
+.cal-ev .ce-note{font-size:12px;color:var(--brown-2);margin-top:2px;word-break:break-word}
+.cal-ev .ce-meta{font-size:11px;color:var(--brown-2);margin-top:3px}
+.cal-ev .ce-del{flex:none;border:none;background:transparent;color:#c98a97;font-size:17px;cursor:pointer;padding:2px 6px;line-height:1}
+.cal-form-hint{font-size:11px;color:var(--brown-2);margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -314,9 +332,9 @@ alter publication supabase_realtime add table public.records;</div>
   <div class="view" id="view-compose">
     <div class="topbar"><div class="icon-btn back" onclick="go('view-records')">‹</div><div class="title" id="compose-title">写一条</div><button class="btn btn-mint btn-sm" id="compose-send" onclick="submitNote()">发送</button></div>
     <div class="card">
-      <div class="field"><label>类型标签（选了图片 / 视频会自动归类，也可手动选）</label>
+      <div class="field"><label>类型标签（可多选；一个都不选时，系统按图片 / 视频 / 链接 / 文字自动识别）</label>
         <div class="kindbar" id="kindbar">
-          <div class="chip active" data-k="文字">文字</div>
+          <div class="chip" data-k="文字">文字</div>
           <div class="chip" data-k="图片">🖼️ 图片</div>
           <div class="chip" data-k="视频">🎬 视频</div>
           <div class="chip" data-k="音乐">🎵 音乐</div>
@@ -350,15 +368,25 @@ alter publication supabase_realtime add table public.records;</div>
 
   <!-- ========== 日历 ========== -->
   <div class="view" id="view-calendar">
-    <div class="topbar"><div class="icon-btn back" onclick="go('view-home')">‹</div><div class="title">日历</div><div class="icon-btn" onclick="toast('点某一天可以加/删标记（本机保存）')">＋</div></div>
+    <div class="topbar"><div class="icon-btn back" onclick="go('view-home')">‹</div><div class="title">日历</div><div class="icon-btn" onclick="calGoToday()" title="回到今天">今</div></div>
     <div class="card">
-      <div class="cal-head"><div class="title" id="cal-month" style="font-size:16px"></div><div class="muted" style="font-size:11px;text-align:right">点日期加标记<br>点带标记的日期删标记</div></div>
+      <div class="cal-head">
+        <div class="title" id="cal-month" style="font-size:16px"></div>
+        <div class="cal-nav">
+          <button type="button" class="cal-nav-btn" onclick="calPrevMonth()" aria-label="上个月">‹</button>
+          <button type="button" class="cal-nav-btn" onclick="calNextMonth()" aria-label="下个月">›</button>
+        </div>
+      </div>
       <div class="cal-grid" id="cal-grid"></div>
     </div>
     <div class="card">
-      <h3>🎀 本期标记</h3>
-      <div id="mark-list"></div>
-      <p class="muted">本期标记只保存在这台设备，云端同步留到下一版；自动重复（每天 / 每周 / 每月 / 每年）、双方确认删除还没做。</p>
+      <h3 id="cal-form-title">添加事件</h3>
+      <p class="cal-form-hint">事件保存在云端，双方登录后实时同步；点日历日期可快速选择。</p>
+      <div class="field"><input class="input" id="cal-event-title" placeholder="事件标题，如：纪念日 / 生日 / 约会" maxlength="60"></div>
+      <div class="field"><input class="input" id="cal-event-date" type="date"></div>
+      <div class="field"><textarea class="input" id="cal-event-note" rows="2" placeholder="备注（可选）" maxlength="300"></textarea></div>
+      <button class="btn btn-mint btn-block" onclick="addCalEvent()">＋ 添加事件</button>
+      <div id="cal-event-list" style="margin-top:14px"></div>
     </div>
   </div>
 
@@ -632,13 +660,16 @@ var conn = 'idle';       /* idle | connecting | ok | warn | bad */
 var pollTimer = null;
 var currentId = null;
 var filterKind = 'all';
-var composeKind = '文字';
+var composeKinds = [];  /* 写记录手动多选的类型；为空时提交按附件/内容自动识别 */
 var editingId = null;
 var attachments = [];    /* 写记录多附件：{kind:'image'|'video'|'link', file?, url?, name?, size?} */
 var MEDIA_MAX = 50 * 1024 * 1024;  /* 单文件 50MB（Supabase Free 上限附近） */
 var IMG_LIMIT = 10, VID_LIMIT = 5; /* 图片最多 10 张、视频最多 5 个；链接不限 */
 var readIds = lsGet(LS.read, []) || [];
 var marks = lsGet(LS.marks, {}) || {};
+var calEvents = [];         /* 云端日历事件 */
+var calCursor = new Date(); /* 当前显示月份 */
+var calSelected = null;     /* 选中日期 YYYY-MM-DD */
 
 /* ---------- 通用 UI ---------- */
 function toast(msg){
@@ -713,6 +744,7 @@ function connect(notify){
     return;
   }
   loadNotes(false, notify);
+  loadCalEvents();
   subscribe();
   startPolling();
   renderSettings();
@@ -794,12 +826,26 @@ function parseMedia(r){
   if(raw){ return [{ type:r.media_type || 'image', url:raw }]; }
   return [];
 }
+/* 解析类型：v3 存 JSON 数组 ["图片","链接"]；兼容旧单值字符串 */
+function parseKinds(r){
+  if(!r) return [];
+  var raw = r.kind;
+  if(typeof raw === 'string' && raw.trim().charAt(0) === '['){
+    try{
+      var arr = JSON.parse(raw);
+      if(Array.isArray(arr)) return arr.filter(function(k){ return k; }).map(String);
+    }catch(e){}
+  }
+  if(raw) return [String(raw)];
+  return [];
+}
 function normalizeRow(r){
   return {
     id: r.id,
     content: (r.content === null || r.content === undefined) ? '' : String(r.content),
     from_name: r.from_name || '匿名',
     kind: r.kind || '文字',
+    kinds: parseKinds(r),
     media_url: r.media_url || null,
     media_type: r.media_type || null,
     media: parseMedia(r),
@@ -825,6 +871,21 @@ function subscribe(){
       }
       setConn('ok', '已连接');
       renderAll();
+    })
+    .on('postgres_changes', { event:'*', schema:'public', table:'calendar_events' }, function(payload){
+      if(payload.eventType === 'INSERT'){
+        var ce = normalizeCalEvent(payload.new);
+        if(!calEvents.some(function(x){ return String(x.id) === String(ce.id); })) calEvents.push(ce);
+      }else if(payload.eventType === 'UPDATE'){
+        var ce2 = normalizeCalEvent(payload.new);
+        calEvents = calEvents.map(function(x){ return String(x.id) === String(ce2.id) ? ce2 : x; });
+      }else if(payload.eventType === 'DELETE'){
+        var oldCeId = payload.old && payload.old.id;
+        calEvents = calEvents.filter(function(x){ return String(x.id) !== String(oldCeId); });
+      }
+      sortCalEvents();
+      if(document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
+      renderAnniversary();
     })
     .subscribe(function(status){
       if(status === 'SUBSCRIBED'){ setConn('ok', '已连接'); loadNotes(true, false); }
@@ -860,6 +921,14 @@ function startDemo(){
     { id:'d2', content:'下雨天窝在家里看电影，点了两杯奶茶。', from_name:'小宝', kind:'音乐', created_at:new Date(Date.now()-26*3600*1000).toISOString() },
     { id:'d3', content:'', from_name:'小A', kind:'图片', created_at:new Date(Date.now()-3*24*3600*1000).toISOString() }
   ];
+  (function(){
+    var d0 = new Date();
+    function dk(off){ var d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()+off); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+    calEvents = [
+      { id:'dce1', title:'第一次见面', event_date:dk(0), note:'演示事件 · 登录后云端双方同步', from_name:'小A', created_at:new Date().toISOString() },
+      { id:'dce2', title:'纪念日', event_date:dk(3), note:'', from_name:'小宝', created_at:new Date().toISOString() }
+    ];
+  })();
   setConn('idle', '演示模式');
   go('view-home');
   renderAll();
@@ -926,6 +995,7 @@ function renderAll(){
   renderHome();
   renderRecords();
   renderTabDot();
+  if(document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
   if(document.getElementById('view-settings').classList.contains('active')) renderSettings();
   if(document.getElementById('view-detail').classList.contains('active') && currentId) renderDetail();
 }
@@ -948,10 +1018,26 @@ function recCard(n){
     '<div class="r-top"><div class="r-date">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) + '</div>' +
     '<div style="display:flex;gap:6px">' + badges + '</div></div>' +
     '<div class="r-text">' + escapeHtml(text) + '</div>' +
+    kindTags(n) +
     mediaGrid(n) +
     mediaLinks(n) +
-    (!n.media || !n.media.length ? (n.kind && n.kind !== '文字' ? '<div class="r-media">' + escapeHtml(n.kind) + ' ×1</div>' : '') : '') +
   '</div>';
+}
+
+/* 列表多选类型标签（兼容旧单值 kind） */
+function kindTags(n){
+  var ks = (n.kinds && n.kinds.length) ? n.kinds : (n.kind ? [n.kind] : []);
+  if(!ks.length) return '';
+  return '<div class="r-kinds">' + ks.map(function(k){
+    return '<span class="r-kind-tag">' + escapeHtml(k) + '</span>';
+  }).join('') + '</div>';
+}
+
+/* 详情头部内联类型标签 */
+function detailKindTags(n){
+  var ks = (n.kinds && n.kinds.length) ? n.kinds : (n.kind ? [n.kind] : []);
+  if(!ks.length) return '<span class="tag mint">文字</span>';
+  return ks.map(function(k){ return '<span class="tag mint">' + escapeHtml(k) + '</span>'; }).join(' ');
 }
 
 /* 列表媒体网格：最多展示前 3 个图片/视频，超出显示 +N */
@@ -1053,22 +1139,23 @@ function renderAnniversary(){
   var today = new Date();
   var today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   var best = null;
-  Object.keys(marks).forEach(function(k){
-    var p = k.split('-');
+  calEvents.forEach(function(e){
+    if(!e.event_date) return;
+    var p = String(e.event_date).split('-');
     if(p.length !== 3) return;
     var mm = parseInt(p[1],10), dd = parseInt(p[2],10);
     if(!mm || !dd) return;
     var date = new Date(today.getFullYear(), mm-1, dd);
     if(date < today0) date = new Date(today.getFullYear()+1, mm-1, dd);
     var diff = Math.round((date - today0)/86400000);
-    if(!best || diff < best.diff){ best = { mm:mm, dd:dd, diff:diff, emoji:marks[k] || '🎀' }; }
+    if(!best || diff < best.diff){ best = { mm:mm, dd:dd, diff:diff, title:e.title || '重要日子' }; }
   });
   if(!best){
-    box.innerHTML = '<div class="anniv-card" onclick="go(\'view-calendar\')"><div class="a-ic">🎀</div><div><div class="a-t">还没有纪念日标记</div><div class="a-s">去日历标记纪念日、生日等重要日子</div></div><div class="a-go">去标记 ›</div></div>';
+    box.innerHTML = '<div class="anniv-card" onclick="go(\'view-calendar\')"><div class="a-ic">🎀</div><div><div class="a-t">还没有日程事件</div><div class="a-s">去日历添加纪念日、生日、约会，双方实时同步</div></div><div class="a-go">去添加 ›</div></div>';
     return;
   }
   var tip = best.diff === 0 ? '就是今天，记得庆祝哦 🎉' : ('还有 ' + best.diff + ' 天');
-  box.innerHTML = '<div class="anniv-card" onclick="go(\'view-calendar\')"><div class="a-ic">' + best.emoji + '</div><div><div class="a-t">最近纪念日 · ' + best.mm + '月' + best.dd + '日</div><div class="a-s">' + tip + '</div></div><div class="a-go">日历 ›</div></div>';
+  box.innerHTML = '<div class="anniv-card" onclick="go(\'view-calendar\')"><div class="a-ic">🎀</div><div><div class="a-t">最近日程 · ' + escapeHtml(best.title) + ' · ' + best.mm + '月' + best.dd + '日</div><div class="a-s">' + tip + '</div></div><div class="a-go">日历 ›</div></div>';
 }
 
 function renderRecords(){
@@ -1076,7 +1163,7 @@ function renderRecords(){
   var kw = kwEl ? (kwEl.value || '').trim().toLowerCase() : '';
   var kindMap = { '图片':'image', '视频':'video', '链接':'link' };
   var list = notes.filter(function(n){
-    var okKind = (filterKind === 'all') || (n.kind === filterKind);
+    var okKind = (filterKind === 'all') || (n.kind === filterKind) || ((n.kinds || []).indexOf(filterKind) > -1);
     if(!okKind && kindMap[filterKind]){
       var t = kindMap[filterKind];
       okKind = (n.media || []).some(function(m){ return m.type === t; });
@@ -1106,7 +1193,7 @@ function renderDetail(){
   if(!n){ box.innerHTML = '<div class="empty">这条记录已经不在了</div>'; return; }
   box.innerHTML =
     '<div class="r-date" style="margin-bottom:8px">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) +
-      ' · <span class="tag mint">' + escapeHtml(n.kind || '文字') + '</span></div>' +
+      ' · ' + detailKindTags(n) + '</div>' +
     detailMedia(n) +
     '<div class="detail-text" style="font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word">' +
       (n.content && n.content.trim() ? linkify(n.content) : '<span class="muted">空记录</span>') + '</div>' +
@@ -1141,6 +1228,7 @@ function openCompose(id){
   document.getElementById('compose-send').textContent = id ? '保存' : '发送';
   var text = '';
   attachments = [];
+  composeKinds = [];
   var fi = document.getElementById('file-image'); if(fi) fi.value = '';
   var fv = document.getElementById('file-video'); if(fv) fv.value = '';
   var lr = document.getElementById('link-row'); if(lr) lr.classList.remove('show');
@@ -1148,12 +1236,12 @@ function openCompose(id){
   if(id){
     var n = notes.filter(function(x){ return String(x.id) === String(id); })[0];
     text = n ? n.content : '';
-    composeKind = (n && n.kind) || '文字';
-    if(n && n.media && n.media.length){
-      attachments = n.media.map(function(m){ return { kind:m.type, url:m.url }; });
+    if(n){
+      composeKinds = (n.kinds && n.kinds.length) ? n.kinds.slice() : (n.kind ? [n.kind] : []);
+      if(n.media && n.media.length){
+        attachments = n.media.map(function(m){ return { kind:m.type, url:m.url }; });
+      }
     }
-  }else{
-    composeKind = '文字';
   }
   document.getElementById('edit-text').value = text;
   syncKindChips();
@@ -1163,7 +1251,7 @@ function openCompose(id){
 
 function syncKindChips(){
   document.querySelectorAll('#kindbar .chip').forEach(function(c){
-    c.classList.toggle('active', c.getAttribute('data-k') === composeKind);
+    c.classList.toggle('active', composeKinds.indexOf(c.getAttribute('data-k')) > -1);
   });
 }
 
@@ -1262,6 +1350,17 @@ async function uploadMedia(file){
   return { url: pub.data.publicUrl, type: /^video\//.test(file.type) ? 'video' : 'image' };
 }
 
+/* 未手动选类型时，按附件与正文自动识别（顺序：视频/图片/链接/文字） */
+function autoDetectKinds(mediaArray, content){
+  var k = [];
+  if(mediaArray.some(function(m){ return m.type === 'video'; })) k.push('视频');
+  if(mediaArray.some(function(m){ return m.type === 'image'; })) k.push('图片');
+  if(mediaArray.some(function(m){ return m.type === 'link'; })) k.push('链接');
+  if(k.indexOf('链接') === -1 && /https?:\/\/[^\s<]+/i.test(content || '')) k.push('链接');
+  if(!k.length) k.push('文字');
+  return k;
+}
+
 async function submitNote(){
   if(demo){ toast('演示模式不能发送，先配置 Supabase'); return; }
   if(!sb){ toast('还没连接云端，去「我的」检查配置'); return; }
@@ -1304,13 +1403,16 @@ async function submitNote(){
   var hasLink = mediaArray.some(function(m){ return m.type === 'link'; });
   var mediaUrl = mediaArray.length ? JSON.stringify(mediaArray) : null;
   var mediaType = mediaArray.length ? (hasVid && hasImg ? 'mixed' : (hasVid ? 'video' : (hasImg ? 'image' : 'link'))) : null;
-  var autoKind = hasVid ? '视频' : (hasImg ? '图片' : (hasLink ? '链接' : null));
+  /* 类型：用户手动多选优先；一个都没选则按附件/正文自动识别 */
+  var finalKinds = composeKinds.length ? composeKinds.slice() : autoDetectKinds(mediaArray, content);
+  finalKinds = finalKinds.filter(function(k,i){ return finalKinds.indexOf(k) === i; });
+  var kindStored = JSON.stringify(finalKinds);
 
   var ok = false;
   try{
     if(editingId){
-      var updateObj = { content:content };
-      if(mediaUrl){ updateObj.media_url = mediaUrl; updateObj.media_type = mediaType; if(autoKind) updateObj.kind = autoKind; }
+      var updateObj = { content:content, kind:kindStored };
+      if(mediaUrl){ updateObj.media_url = mediaUrl; updateObj.media_type = mediaType; }
       var up = await sb.from('records').update(updateObj).eq('id', editingId);
       if(up.error && /media_url|media_type|column/i.test(up.error.message||'')){
         up = await sb.from('records').update({ content:content }).eq('id', editingId);
@@ -1319,20 +1421,19 @@ async function submitNote(){
       else{
         notes = notes.map(function(n){
           if(String(n.id) !== String(editingId)) return n;
-          var merged = Object.assign({}, n, { content:content });
-          if(mediaUrl){ merged.media_url = mediaUrl; merged.media_type = mediaType; merged.media = mediaArray; if(autoKind) merged.kind = autoKind; }
+          var merged = Object.assign({}, n, { content:content, kind:kindStored, kinds:finalKinds });
+          if(mediaUrl){ merged.media_url = mediaUrl; merged.media_type = mediaType; merged.media = mediaArray; }
           return merged;
         });
         ok = true;
         toast('已保存，对方刷新即见');
       }
     }else{
-      var kind = autoKind || composeKind;
-      var payload = { content: content, from_name: nickname(), kind: kind };
+      var payload = { content: content, from_name: nickname(), kind: kindStored };
       if(mediaUrl){ payload.media_url = mediaUrl; payload.media_type = mediaType; }
       var ins = await sb.from('records').insert([payload]).select();
       if(ins.error && /media_url|media_type|column/i.test(ins.error.message || '')){
-        var pMedia = { content: content, from_name: nickname(), kind: kind };
+        var pMedia = { content: content, from_name: nickname(), kind: kindStored };
         ins = await sb.from('records').insert([pMedia]).select();
         if(!ins.error && mediaUrl){ toast('文字已发送；媒体字段未就绪，媒体未关联'); }
       }
@@ -1351,6 +1452,7 @@ async function submitNote(){
         toast(mediaArray.length ? '已发送 · 图片/视频/链接随记录同步' : '已发送 · 对方会实时收到');
         document.getElementById('edit-text').value = '';
         attachments = [];
+        composeKinds = [];
         var fi0 = document.getElementById('file-image'); if(fi0) fi0.value = '';
         var fv0 = document.getElementById('file-video'); if(fv0) fv0.value = '';
         renderAttachments();
@@ -1386,46 +1488,128 @@ function renderSettings(){
   if(ct) ct.textContent = demo ? '演示模式' : (texts[conn] || '未知');
 }
 
-/* ---------- 日历（本机） ---------- */
+/* ---------- 日历（云端事件，双方实时同步） ---------- */
+function calDateKey(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function normalizeCalEvent(r){
+  return { id:r.id, title:r.title || '未命名事件', event_date:r.event_date || '', note:r.note || '', from_name:r.from_name || '匿名', created_at:r.created_at };
+}
+function sortCalEvents(){
+  calEvents.sort(function(a,b){
+    return String(a.event_date).localeCompare(String(b.event_date)) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
+  });
+}
+async function loadCalEvents(){
+  if(!sb) return;
+  try{
+    var res = await sb.from('calendar_events').select('*').order('event_date',{ascending:true}).order('created_at',{ascending:true});
+    if(res.error){ console.warn('[cal] load error', res.error); return; }
+    calEvents = (res.data || []).map(normalizeCalEvent);
+    sortCalEvents();
+    if(document.getElementById('view-calendar').classList.contains('active')) renderCalendar();
+    renderAnniversary();
+  }catch(e){ console.warn('[cal] load fail', e); }
+}
 function renderCalendar(){
   var now = new Date();
-  var y = now.getFullYear(), m = now.getMonth();
+  var y = calCursor.getFullYear(), m = calCursor.getMonth();
   document.getElementById('cal-month').textContent = y + ' 年 ' + (m+1) + ' 月';
+  if(!calSelected) calSelected = calDateKey(now);
+  var dateInput = document.getElementById('cal-event-date');
+  if(dateInput && !dateInput.value) dateInput.value = calSelected;
   var grid = document.getElementById('cal-grid');
   var html = ['日','一','二','三','四','五','六'].map(function(d){
     return '<div class="dow">' + d + '</div>';
   }).join('');
   var first = new Date(y, m, 1).getDay();
   var days = new Date(y, m+1, 0).getDate();
+  var todayKey = calDateKey(now);
+  var byDate = {};
+  calEvents.forEach(function(e){ if(e.event_date){ (byDate[e.event_date] = byDate[e.event_date] || []).push(e); } });
   for(var i=0;i<first;i++) html += '<div></div>';
   for(var d=1;d<=days;d++){
     var key = y + '-' + String(m+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
-    var mk = marks[key];
-    var today = d === now.getDate();
-    html += '<div class="cal-day ' + (mk?'mark':'') + ' ' + (today?'today':'') + '" data-key="' + key + '">' +
-      '<span>' + d + '</span>' + (mk ? '<span class="m-ic">' + mk + '</span>' : '') + '</div>';
+    var evs = byDate[key] || [];
+    var cls = 'cal-day' + (evs.length ? ' mark' : '') + (key === todayKey ? ' today' : '') + (key === calSelected ? ' sel' : '');
+    var dots = evs.length ? '<span class="m-dots">' + evs.slice(0,3).map(function(){ return '<i></i>'; }).join('') + '</span>' : '';
+    html += '<div class="' + cls + '" data-key="' + key + '"><span>' + d + '</span>' + dots + '</div>';
   }
   grid.innerHTML = html;
   grid.querySelectorAll('.cal-day').forEach(function(el){
-    el.onclick = function(){ toggleMark(el.getAttribute('data-key')); };
+    el.onclick = function(){ selectCalDay(el.getAttribute('data-key')); };
   });
-
-  var list = Object.keys(marks).sort();
-  var box = document.getElementById('mark-list');
-  box.innerHTML = list.length ? list.map(function(k){
-    return '<div class="rule"><div class="r-no">' + k + ' ' + marks[k] + '</div><p>本机标记，点日期可删除。</p></div>';
-  }).join('') : '<div class="empty">还没有标记</div>';
+  renderCalEventList(byDate);
 }
-
-function toggleMark(key){
-  if(marks[key]){ delete marks[key]; }
-  else{
-    var dic = ['🎄','🌸','🎂','💗','🎁','🌙'];
-    marks[key] = dic[Object.keys(marks).length % dic.length];
-    toast('已标记 ' + key);
+function renderCalEventList(byDate){
+  var box = document.getElementById('cal-event-list');
+  if(!box) return;
+  var list = calSelected ? (byDate[calSelected] || []).slice() : calEvents.slice();
+  var titleEl = document.getElementById('cal-form-title');
+  if(titleEl) titleEl.textContent = calSelected ? ('事件 · ' + calSelected) : '添加事件';
+  if(!list.length){
+    box.innerHTML = '<div class="empty">' + (calSelected ? '这一天还没有事件' : '还没有事件，添加第一条吧') + '</div>';
+    return;
   }
-  lsSet(LS.marks, marks);
+  box.innerHTML = list.map(function(e){
+    return '<div class="cal-ev"><div class="ce-date">' + escapeHtml(e.event_date) + '</div>' +
+      '<div class="ce-body"><div class="ce-title">' + escapeHtml(e.title) + '</div>' +
+      (e.note ? '<div class="ce-note">' + escapeHtml(e.note) + '</div>' : '') +
+      '<div class="ce-meta">' + escapeHtml(e.from_name || '匿名') + '</div></div>' +
+      '<button type="button" class="ce-del" onclick="deleteCalEvent(\'' + e.id + '\')" aria-label="删除">×</button></div>';
+  }).join('');
+}
+function selectCalDay(key){
+  calSelected = key;
+  var di = document.getElementById('cal-event-date'); if(di) di.value = key;
   renderCalendar();
+}
+function calPrevMonth(){ calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth()-1, 1); renderCalendar(); }
+function calNextMonth(){ calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth()+1, 1); renderCalendar(); }
+function calGoToday(){ var n = new Date(); calCursor = new Date(n.getFullYear(), n.getMonth(), 1); calSelected = calDateKey(n); renderCalendar(); }
+async function addCalEvent(){
+  var titleEl = document.getElementById('cal-event-title');
+  var dateEl = document.getElementById('cal-event-date');
+  var noteEl = document.getElementById('cal-event-note');
+  var title = (titleEl.value || '').trim();
+  var date = (dateEl.value || '').trim();
+  var note = (noteEl.value || '').trim();
+  if(!title){ toast('先填事件标题'); titleEl.focus(); return; }
+  if(!date){ toast('选一个日期'); return; }
+  if(demo){
+    calEvents.push({ id:'demo-' + Date.now(), title:title, event_date:date, note:note, from_name:nickname(), created_at:new Date().toISOString() });
+    sortCalEvents();
+    calSelected = date;
+    titleEl.value = ''; noteEl.value = '';
+    renderCalendar();
+    toast('演示模式：已在本机添加（登录后云端同步）');
+    return;
+  }
+  if(!sb){ toast('还没连接云端'); return; }
+  try{
+    var res = await sb.from('calendar_events').insert([{ title:title, event_date:date, note:note, from_name:nickname() }]).select();
+    if(res.error){ toast('添加失败：' + explain(res.error)); return; }
+    titleEl.value = ''; noteEl.value = '';
+    calSelected = date;
+    await loadCalEvents();
+    toast('已添加，双方实时同步');
+  }catch(e){ toast('添加失败：' + explain(e)); }
+}
+function deleteCalEvent(id){
+  showDlg('删除这条事件', '会从云端删除，双方设备同时消失。', '确认删除', async function(){
+    if(demo){
+      calEvents = calEvents.filter(function(e){ return String(e.id) !== String(id); });
+      renderCalendar(); toast('已删除（演示）'); return;
+    }
+    if(!sb){ toast('还没连接云端'); return; }
+    try{
+      var res = await sb.from('calendar_events').delete().eq('id', id);
+      if(res.error){ toast('删除失败：' + explain(res.error)); return; }
+      calEvents = calEvents.filter(function(e){ return String(e.id) !== String(id); });
+      renderCalendar(); renderAnniversary();
+      toast('已删除，双方同步');
+    }catch(e){ toast('删除失败：' + explain(e)); }
+  });
 }
 
 /* ---------- 复制 SQL ---------- */
@@ -1462,8 +1646,10 @@ document.querySelectorAll('#rec-chips .chip').forEach(function(c){
 });
 document.querySelectorAll('#kindbar .chip').forEach(function(c){
   c.onclick = function(){
-    composeKind = c.getAttribute('data-k');
-    syncKindChips();
+    var k = c.getAttribute('data-k');
+    var i = composeKinds.indexOf(k);
+    if(i > -1){ composeKinds.splice(i,1); c.classList.remove('active'); }
+    else { composeKinds.push(k); c.classList.add('active'); }
   };
 });
 
