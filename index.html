@@ -122,9 +122,32 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 .anniv-card .a-s{font-size:12px;color:var(--brown-2);margin-top:2px}
 .anniv-card .a-go{margin-left:auto;font-size:12px;color:var(--pink-deep);font-weight:700;white-space:nowrap;flex:none}
 .hero .since{cursor:pointer}
+/* 访问密码门 */
+.auth-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(160deg,#ffd9e8 0%,#e7dcff 55%,#d8f3ee 100%);}
+.auth-card{width:100%;max-width:340px;background:#fff;border-radius:22px;padding:28px 24px 22px;box-shadow:0 18px 50px rgba(120,80,120,.22);text-align:center;}
+.auth-logo{font-size:40px;line-height:1;margin-bottom:10px;}
+.auth-title{font-size:21px;font-weight:800;color:#3a2b3a;}
+.auth-sub{font-size:13px;color:#9a8a9a;margin:6px 0 18px;}
+.auth-card .input{text-align:center;font-size:16px;letter-spacing:1px;margin-bottom:10px;}
+.auth-err{color:#e0526b;font-size:13px;min-height:18px;margin-bottom:8px;}
+.auth-hint{font-size:11px;color:#b3a6b3;margin-top:14px;line-height:1.6;}
+.auth-gate.shake .auth-card{animation:authShake .4s;}
+@keyframes authShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 </style>
 </head>
 <body>
+<!-- ========== 访问密码门 ========== -->
+<div id="auth-gate" class="auth-gate">
+  <form class="auth-card" id="auth-form" onsubmit="unlockApp(event);return false;">
+    <div class="auth-logo">👩‍❤️‍👨</div>
+    <div class="auth-title">情侣小窝</div>
+    <div class="auth-sub">请输入访问密码</div>
+    <input class="input" id="auth-pwd" type="password" autocomplete="current-password" placeholder="访问密码">
+    <div class="auth-err" id="auth-err"></div>
+    <button class="btn btn-mint btn-block" type="submit">进入</button>
+    <div class="auth-hint">两人共用同一个密码 · 解锁后本设备记住，可在「我的」里锁定</div>
+  </form>
+</div>
 <div class="phone">
 
   <!-- ========== 首次配置（Supabase 连接） ========== -->
@@ -293,6 +316,12 @@ alter publication supabase_realtime add table public.records;</div>
     </div>
 
     <div class="card">
+      <h3>🔒 访问保护</h3>
+      <p class="muted">打开网页需输入访问密码。在共用设备上用完可点下方按钮锁定，下次打开要重新输密码。</p>
+      <button class="btn btn-soft btn-sm" onclick="lockApp()">立即锁定</button>
+    </div>
+
+    <div class="card">
       <h3>📄 需求规则 / 验收 / 边界</h3>
       <div class="entry" onclick="go('view-rules')"><div class="e-ic">📋</div><div class="e-t">查看完整 PRD 规则</div><div class="e-s">已实现哪些 · 异常边界 · 本期不做</div></div>
     </div>
@@ -410,7 +439,8 @@ var LS = {
   nick:'msn_nick_v1',
   anniv:'msn_anniv_v1',
   read:'msn_read_v1',
-  marks:'msn_marks_v1'
+  marks:'msn_marks_v1',
+  auth:'msn_auth_v1'
 };
 
 /* 内置公开连接配置：anon/publishable key 本就设计为前端公开（绝非 service_role 密钥），
@@ -426,6 +456,39 @@ function lsGet(k, def){
 }
 function lsSet(k, v){
   try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
+}
+
+/* ---------- 访问密码门（前端共用口令，防普通访客；非服务端鉴权） ---------- */
+var AUTH_HASH = '0c50d00611184974678e5d25dcc1a4751998f4bd784664e2d86b63d1f70db978'; /* 初始口令 couple520 的 SHA-256；改口令需替换此哈希并重新部署 */
+function sha256Hex(text){
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(function(buf){
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+  });
+}
+function unlockApp(e){
+  if(e && e.preventDefault) e.preventDefault();
+  var pwd = (document.getElementById('auth-pwd').value || '').trim();
+  var errEl = document.getElementById('auth-err');
+  var gate = document.getElementById('auth-gate');
+  if(!pwd){ if(errEl) errEl.textContent = '请输入密码'; return; }
+  sha256Hex(pwd).then(function(h){
+    if(h === AUTH_HASH){
+      lsSet(LS.auth, { ok:true, ts:Date.now() });
+      if(gate) gate.style.display = 'none';
+      bootApp();
+    }else{
+      if(errEl) errEl.textContent = '密码不对，再试一次';
+      var inp = document.getElementById('auth-pwd');
+      if(inp){ inp.value = ''; inp.focus(); }
+      if(gate){ gate.classList.remove('shake'); void gate.offsetWidth; gate.classList.add('shake'); }
+    }
+  }).catch(function(){
+    if(errEl) errEl.textContent = '当前浏览器不支持加密校验，请用最新版 Chrome / Edge / Safari 打开';
+  });
+}
+function lockApp(){
+  try{ localStorage.removeItem(LS.auth); }catch(e){}
+  location.reload();
 }
 
 var sb = null;
@@ -1028,8 +1091,8 @@ document.querySelectorAll('#kindbar .chip').forEach(function(c){
   };
 });
 
-/* ---------- 初始化 ---------- */
-(function init(){
+/* ---------- 初始化（先过访问密码门，再启动应用） ---------- */
+function bootApp(){
   if(location.hash.indexOf('demo') > -1){ startDemo(); return; }
   var cfg = lsGet(LS.cfg, null);
   if(!cfg){
@@ -1047,6 +1110,16 @@ document.querySelectorAll('#kindbar .chip').forEach(function(c){
     setConn('idle', '未连接');
     go('view-setup');
   }
+}
+
+(function init(){
+  var auth = lsGet(LS.auth, null);
+  if(auth && auth.ok){
+    var gate = document.getElementById('auth-gate');
+    if(gate) gate.style.display = 'none';
+    bootApp();
+  }
+  /* 未解锁：保持密码门显示且不连接云端；输入正确后由 unlockApp() 调用 bootApp() */
 })();
 </script>
 </body>
