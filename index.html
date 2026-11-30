@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>秒达 · 情侣记录（云端同步版）</title>
+<style>
+:root{
+  --pink:#F9A8C4; --pink-soft:#FFD6E0; --pink-deep:#E87AA6;
+  --cream:#FFF8F0; --cream-2:#FDF3E7; --yellow:#FFE9B8; --yellow-deep:#FBD38D;
+  --mint:#C7EDE0; --mint-deep:#8FD9C2;
+  --brown:#5B4A44; --brown-2:#9C857D; --line:#F1E2D8;
+  --card:#FFFFFF; --shadow:0 10px 30px rgba(232,122,166,.14);
+  --r-lg:22px; --r-md:16px; --r-sm:12px;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+}
+html,body{height:100%}
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+body{color:var(--brown);background:linear-gradient(160deg,#FFF3F6 0%,#FFF8F0 45%,#F1FBF6 100%);overflow-x:hidden}
+.phone{width:100%;max-width:440px;margin:0 auto;height:100vh;height:100dvh;background:var(--cream);position:relative;box-shadow:0 0 60px rgba(180,140,150,.18);display:flex;flex-direction:column;overflow:hidden}
+.view{display:none;flex:1;flex-direction:column;overflow-y:auto;overflow-x:hidden;padding:0 20px 96px;min-width:0}
+.view.active{display:flex}
+.view > *{min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:22px 0 14px;gap:10px}
+.topbar .title{font-size:20px;font-weight:700}
+.topbar .sub{font-size:12px;color:var(--brown-2)}
+.icon-btn{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;box-shadow:var(--shadow);flex:none}
+.back{font-size:15px;color:var(--brown-2)}
+.card{background:var(--card);border-radius:var(--r-lg);padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+.card h3{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.muted{color:var(--brown-2);font-size:13px;line-height:1.7}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.tag.pink{background:var(--pink-soft);color:var(--pink-deep)}
+.tag.mint{background:var(--mint);color:#3E9C82}
+.tag.yellow{background:var(--yellow);color:#B9832F}
+.btn{border:none;border-radius:999px;padding:13px 22px;font-size:15px;font-weight:600;cursor:pointer;transition:transform .18s var(--spring),box-shadow .18s}
+.btn:active{transform:scale(.95)}
+.btn-primary{background:linear-gradient(135deg,var(--pink),var(--pink-deep));color:#fff;box-shadow:0 8px 20px rgba(232,122,166,.35)}
+.btn-soft{background:var(--cream-2);color:var(--brown);border:1px solid var(--line)}
+.btn-mint{background:linear-gradient(135deg,var(--mint),var(--mint-deep));color:#2F7A66}
+.btn-sm{padding:8px 16px;font-size:12px}
+.btn-block{width:100%;display:block;text-align:center}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--brown-2);margin-bottom:7px}
+.input{width:100%;padding:13px 15px;border:1px solid var(--line);border-radius:var(--r-md);background:#fff;font-size:15px;outline:none;transition:.2s}
+.input:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(249,168,196,.25)}
+.input::placeholder{color:#C9B6AE}
+.tabbar{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border-top:1px solid var(--line);display:flex;padding:10px 8px calc(10px + env(safe-area-inset-bottom));z-index:20}
+.tab{flex:1;text-align:center;cursor:pointer;font-size:11px;color:var(--brown-2);position:relative}
+.tab .t-ic{font-size:21px;display:block;margin-bottom:3px}
+.tab.active{color:var(--pink-deep);font-weight:700}
+.tab .dot{position:absolute;top:2px;right:calc(50% - 18px);width:8px;height:8px;border-radius:50%;background:var(--pink-deep)}
+.hero{background:linear-gradient(135deg,#FFE3EC,#FFF1D9);border-radius:var(--r-lg);padding:24px 18px;text-align:center;box-shadow:var(--shadow);margin-bottom:16px}
+.hero .couple{font-size:30px;letter-spacing:6px}
+.hero .days{font-size:34px;font-weight:800;color:var(--pink-deep);margin:6px 0}
+.hero .since{font-size:12px;color:var(--brown-2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.entry{background:#fff;border-radius:var(--r-md);padding:15px;box-shadow:var(--shadow);cursor:pointer;transition:transform .18s var(--spring)}
+.entry:active{transform:scale(.96)}
+.entry .e-ic{font-size:24px;margin-bottom:6px}
+.entry .e-t{font-size:13px;font-weight:600}
+.entry .e-s{font-size:11px;color:var(--brown-2);margin-top:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px;color:var(--brown-2);cursor:pointer}
+.chip.active{background:var(--pink);color:#fff;border-color:var(--pink)}
+.rec{background:#fff;border-radius:var(--r-md);padding:15px;box-shadow:var(--shadow);margin-bottom:12px;cursor:pointer}
+.rec .r-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px}
+.rec .r-date{font-size:11px;color:var(--brown-2)}
+.rec .r-text{font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.rec .r-media{font-size:11px;color:var(--brown-2);margin-top:7px}
+.rec .badge-new{background:var(--pink-soft);color:var(--pink-deep);font-size:10px;padding:2px 8px;border-radius:999px}
+.rec .badge-edit{background:var(--yellow);color:#B9832F;font-size:10px;padding:2px 8px;border-radius:999px}
+.rec .badge-mine{background:var(--mint);color:#3E9C82;font-size:10px;padding:2px 8px;border-radius:999px}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal-grid .dow{font-size:11px;color:var(--brown-2);padding:6px 0}
+.cal-day{aspect-ratio:1;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;position:relative;background:#fff;cursor:pointer}
+.cal-day.mark{background:var(--mint)}
+.cal-day.today{border:1.5px solid var(--pink)}
+.cal-day .m-dot{width:5px;height:5px;border-radius:50%;background:var(--pink-deep);margin-top:2px}
+.cal-day .m-ic{font-size:11px;line-height:1}
+.rule{border-left:3px solid var(--pink);padding:4px 0 4px 14px;margin-bottom:14px}
+.rule .r-no{font-weight:700;color:var(--pink-deep);font-size:13px}
+.rule p{font-size:13px;line-height:1.7;margin-top:3px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{border:1px solid var(--line);padding:10px;text-align:left;line-height:1.6}
+th{background:var(--cream-2);font-size:12px}
+ol,ul{padding-left:18px}
+li{font-size:13px;line-height:1.8;margin-bottom:6px}
+.mask{position:absolute;inset:0;background:rgba(91,74,68,.35);display:none;align-items:center;justify-content:center;z-index:40;padding:24px}
+.mask.show{display:flex}
+.dialog{background:#fff;border-radius:var(--r-lg);padding:22px;width:100%;max-width:320px}
+.dialog h3{font-size:16px;margin-bottom:10px}
+.dialog .d-btns{display:flex;gap:10px;margin-top:18px}
+.dialog .d-btns .btn{flex:1;padding:11px 0}
+.toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(91,74,68,.9);color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:80%;text-align:center}
+.toast.show{opacity:1}
+.empty{text-align:center;color:var(--brown-2);font-size:13px;padding:30px 0}
+.float-add{position:absolute;right:20px;bottom:96px;width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,var(--pink),var(--pink-deep));color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(232,122,166,.4);cursor:pointer;z-index:15}
+.section-title{font-size:13px;color:var(--brown-2);margin:6px 2px 10px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:11px;color:var(--brown-2)}
+.pill .sd{width:7px;height:7px;border-radius:50%;background:#D6C4BB;flex:none}
+.pill.ok .sd{background:#3E9C82}
+.pill.warn .sd{background:#E8A63C}
+.pill.bad .sd{background:#D9738C}
+.code{background:#332925;color:#FBEDE4;border-radius:var(--r-md);padding:14px;font-size:11.5px;line-height:1.65;white-space:pre;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:10px 0;max-width:100%;-webkit-overflow-scrolling:touch}
+.setup-tip{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.step-no{width:20px;height:20px;border-radius:50%;background:var(--pink-soft);color:var(--pink-deep);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;margin-top:2px}
+.kindbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.kindbar .chip{font-size:12px}
+.hintbox{background:var(--cream-2);border-radius:var(--r-md);padding:12px 14px;font-size:12px;color:var(--brown-2);line-height:1.7}
+.hintbox b{color:var(--pink-deep)}
+.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.quick{background:#fff;border-radius:16px;padding:14px 4px 12px;text-align:center;box-shadow:var(--shadow);cursor:pointer;transition:transform .18s var(--spring)}
+.quick:active{transform:scale(.93)}
+.quick .q-ic{font-size:22px;display:block;margin-bottom:6px}
+.quick .q-t{font-size:11.5px;font-weight:600;color:var(--brown)}
+.anniv-card{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#FFF1D9,#FFE3EC);border-radius:var(--r-lg);padding:14px 16px;box-shadow:var(--shadow);margin-bottom:16px;cursor:pointer}
+.anniv-card .a-ic{font-size:26px;flex:none}
+.anniv-card .a-t{font-size:14px;font-weight:700}
+.anniv-card .a-s{font-size:12px;color:var(--brown-2);margin-top:2px}
+.anniv-card .a-go{margin-left:auto;font-size:12px;color:var(--pink-deep);font-weight:700;white-space:nowrap;flex:none}
+.hero .since{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- ========== 首次配置（Supabase 连接） ========== -->
+  <div class="view active" id="view-setup">
+    <div class="topbar"><div><div class="title">连接云端小窝</div><div class="sub">填一次就行，密钥只存在这台设备</div></div></div>
+
+    <div class="card">
+      <h3>① 把下面的 SQL 贴进 Supabase</h3>
+      <p class="muted">打开 supabase.com 进你的项目 → 左侧 <b>SQL Editor</b> → New query → 粘贴执行。会一次建好表、权限和实时监听。</p>
+      <div class="code" id="sql-code">-- 1) 建表
+create table if not exists public.records (
+  id bigserial primary key,
+  content text not null default '',
+  from_name text not null default '匿名',
+  kind text not null default '文字',
+  created_at timestamptz not null default now()
+);
+
+-- 2) 打开行级安全，并放行读写删改（两人自用先这样）
+alter table public.records enable row level security;
+create policy "couple read"   on public.records for select using (true);
+create policy "couple insert" on public.records for insert with check (true);
+create policy "couple update" on public.records for update using (true);
+create policy "couple delete" on public.records for delete using (true);
+
+-- 3) 开启实时同步（提示 already member 说明已开启过）
+alter publication supabase_realtime add table public.records;</div>
+      <button class="btn btn-soft btn-sm" onclick="copySql()">📋 复制这段 SQL</button>
+    </div>
+
+    <div class="card">
+      <h3>② 填 Project URL 和 anon key</h3>
+      <p class="muted" style="margin-bottom:12px">在项目里 <b>Settings → API</b>（或 Project Settings → API Keys）复制这两项。只用 anon public key，别贴 service_role。</p>
+      <div class="field"><label>Project URL</label><input class="input" id="cfg-url" placeholder="https://xxxx.supabase.co" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label>anon public key</label><input class="input" id="cfg-key" placeholder="eyJhbGciOi..." autocomplete="off" spellcheck="false"></div>
+      <button class="btn btn-primary btn-block" onclick="saveCfg()">保存并连接</button>
+      <button class="btn btn-soft btn-block" style="margin-top:10px" onclick="startDemo()">先看演示数据（不连数据库）</button>
+      <p class="muted" style="margin-top:12px">这台设备会把配置存在浏览器里；换设备或另一部手机需要再填一次同样的 URL 和 key。共用 anon key 才能看到同一份数据。</p>
+    </div>
+
+    <div class="card">
+      <h3>📌 发布到公网（GitHub Pages）</h3>
+      <div class="setup-tip"><div class="step-no">1</div><p class="muted">把本文件改名为 <b>index.html</b> 放到 GitHub 公开仓库根目录，再到仓库 <b>Settings → Pages</b>，Source 选 <b>Deploy from a branch</b>、分支选 <b>main / root</b>，保存后得到 <b>https://你的用户名.github.io/仓库名/</b> 网址。</p></div>
+      <div class="setup-tip"><div class="step-no">2</div><p class="muted">手机和电脑同时打开这个网址，各自填一次 URL + key、设不同昵称，发一条就能看到秒同步。</p></div>
+      <p class="muted">提示：GitHub Pages 免费版需要公开仓库；网页要用 https 打开（Pages 域名自带），file:// 本地双开也能测，但剪贴板复制会受限。</p>
+    </div>
+  </div>
+
+  <!-- ========== 主页 ========== -->
+  <div class="view" id="view-home">
+    <div class="topbar">
+      <div><div class="title">我们的小窝</div><div class="sub" id="home-sub">还未连接</div></div>
+      <div style="display:flex;gap:10px">
+        <div class="icon-btn" title="刷新" onclick="refresh(true)">⟳</div>
+        <div class="icon-btn" title="我的" onclick="go('view-settings')">⚙️</div>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="couple">👩‍❤️‍👨</div>
+      <div class="days" id="together-days">0</div>
+      <div class="since" id="together-since" title="点击修改开始日期">从开始日期到今天 · 不做每日打卡</div>
+    </div>
+
+    <button class="btn btn-primary btn-block" style="margin-bottom:14px" onclick="openCompose()">✍️ 写一条记录</button>
+
+    <div class="quick-grid">
+      <div class="quick" onclick="goSearch()"><span class="q-ic">🔍</span><span class="q-t">搜索</span></div>
+      <div class="quick" onclick="go('view-records')"><span class="q-ic">📖</span><span class="q-t">全部记录</span></div>
+      <div class="quick" onclick="go('view-calendar')"><span class="q-ic">📅</span><span class="q-t">日历</span></div>
+      <div class="quick" onclick="go('view-settings')"><span class="q-ic">👤</span><span class="q-t">我的</span></div>
+    </div>
+
+    <div id="home-anniv"></div>
+
+    <div class="section-title">最新记录</div>
+    <div id="home-latest"></div>
+    <button class="btn btn-soft btn-block" style="margin-top:6px" onclick="go('view-records')">查看全部记录</button>
+  </div>
+
+  <!-- ========== 记录列表 ========== -->
+  <div class="view" id="view-records">
+    <div class="topbar"><div class="icon-btn back" onclick="go('view-home')">‹</div><div class="title">记录</div><div class="icon-btn" onclick="markAllRead()">✓</div></div>
+    <div class="field"><input class="input" id="rec-search" placeholder="🔍 搜索内容或昵称" oninput="renderRecords()"></div>
+    <div class="chips" id="rec-chips">
+      <div class="chip active" data-t="all">全部</div>
+      <div class="chip" data-t="文字">文字</div>
+      <div class="chip" data-t="图片">图片</div>
+      <div class="chip" data-t="视频">视频</div>
+      <div class="chip" data-t="音乐">音乐</div>
+      <div class="chip" data-t="语音">语音</div>
+      <div class="chip" data-t="链接">链接</div>
+    </div>
+    <div id="rec-list"></div>
+    <div class="float-add" onclick="openCompose()">＋</div>
+  </div>
+
+  <!-- ========== 记录详情 ========== -->
+  <div class="view" id="view-detail">
+    <div class="topbar"><div class="icon-btn back" onclick="go('view-records')">‹</div><div class="title">记录详情</div><div class="icon-btn" onclick="openCompose(currentId)">✏️</div></div>
+    <div class="card" id="detail-body"></div>
+    <div class="grid2">
+      <div class="entry" onclick="askDelete()"><div class="e-ic">🗑️</div><div class="e-t">删除这条记录</div><div class="e-s">云端删除，双方同时消失</div></div>
+      <div class="entry" onclick="go('view-records')"><div class="e-ic">📖</div><div class="e-t">回到列表</div><div class="e-s">按时间倒序</div></div>
+    </div>
+    <p class="muted" style="margin-top:14px">详情按原始内容完整展示；编辑入口在详情页，任何一方都能改。本期删除为直接删除（记录进不去回收站），「双方确认删除 / 版本回滚」还没做。</p>
+  </div>
+
+  <!-- ========== 写 / 编辑记录 ========== -->
+  <div class="view" id="view-compose">
+    <div class="topbar"><div class="icon-btn back" onclick="go('view-records')">‹</div><div class="title" id="compose-title">写一条</div><button class="btn btn-mint btn-sm" id="compose-send" onclick="submitNote()">发送</button></div>
+    <div class="card">
+      <div class="field"><label>这条记录的类型（只是标签，本期不传真实文件）</label>
+        <div class="kindbar" id="kindbar">
+          <div class="chip active" data-k="文字">文字</div>
+          <div class="chip" data-k="图片">🖼️ 图片</div>
+          <div class="chip" data-k="视频">🎬 视频</div>
+          <div class="chip" data-k="音乐">🎵 音乐</div>
+          <div class="chip" data-k="语音">🎙️ 语音</div>
+          <div class="chip" data-k="链接">🔗 链接</div>
+        </div>
+      </div>
+      <div class="field"><label>内容（可留空，空记录也会提醒对方）</label><textarea class="input" id="edit-text" rows="6" placeholder="写点什么……"></textarea></div>
+      <p class="muted">发送后立刻写入云端，另一端通过实时监听自动出现，不需要刷新页面；时间由数据库生成，不可改。</p>
+    </div>
+  </div>
+
+  <!-- ========== 日历 ========== -->
+  <div class="view" id="view-calendar">
+    <div class="topbar"><div class="icon-btn back" onclick="go('view-home')">‹</div><div class="title">日历</div><div class="icon-btn" onclick="toast('点某一天可以加/删标记（本机保存）')">＋</div></div>
+    <div class="card">
+      <div class="cal-head"><div class="title" id="cal-month" style="font-size:16px"></div><div class="muted" style="font-size:11px;text-align:right">点日期加标记<br>点带标记的日期删标记</div></div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div class="card">
+      <h3>🎀 本期标记</h3>
+      <div id="mark-list"></div>
+      <p class="muted">本期标记只保存在这台设备，云端同步留到下一版；自动重复（每天 / 每周 / 每月 / 每年）、双方确认删除还没做。</p>
+    </div>
+  </div>
+
+  <!-- ========== 设置 / 我的 ========== -->
+  <div class="view" id="view-settings">
+    <div class="topbar"><div class="title">我的</div><div class="pill" id="conn-pill"><span class="sd"></span><span id="conn-text">未连接</span></div></div>
+
+    <div class="card">
+      <h3>👫 我的昵称</h3>
+      <div class="field"><input class="input" id="nick-input" placeholder="比如：小A / 小宝" onchange="saveNick(this.value)"></div>
+      <p class="muted">发送记录时会带上这个昵称，对方能看到是谁发的。两台设备请填不同的昵称。</p>
+    </div>
+
+    <div class="card">
+      <h3>📅 在一起开始日期</h3>
+      <div class="field"><input class="input" type="date" id="anniversary" onchange="setAnniversary(this.value)"></div>
+      <p class="muted">主页据此显示「在一起多少天」，不做每日打卡。本机保存，云端同步留到下一版。</p>
+    </div>
+
+    <div class="card">
+      <h3>🔗 云端连接</h3>
+      <p class="muted" id="cfg-echo">—</p>
+      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn btn-soft btn-sm" onclick="refresh(true)">重新拉取</button>
+        <button class="btn btn-soft btn-sm" onclick="reconnect()">重连实时</button>
+        <button class="btn btn-soft btn-sm" onclick="changeCfg()">更换配置</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📄 需求规则 / 验收 / 边界</h3>
+      <div class="entry" onclick="go('view-rules')"><div class="e-ic">📋</div><div class="e-t">查看完整 PRD 规则</div><div class="e-s">已实现哪些 · 异常边界 · 本期不做</div></div>
+    </div>
+  </div>
+
+  <!-- ========== PRD 规则文档 ========== -->
+  <div class="view" id="view-rules">
+    <div class="topbar"><div class="icon-btn back" onclick="go('view-settings')">‹</div><div class="title">完整规则</div><div></div></div>
+
+    <div class="card">
+      <h3>✅ 云端版已实现</h3>
+      <ul>
+        <li>记录写入 Supabase 云端，双方共用一份数据。</li>
+        <li>实时同步：对方发送后本端自动出现，无需刷新；断线有轮询兜底。</li>
+        <li>类型标签（文字 / 图片 / 视频 / 音乐 / 语音 / 链接）+ 关键词搜索 + 按昵称检索。</li>
+        <li>详情查看、任何一方编辑、删除（云端直接删除）。</li>
+        <li>「新」标记与主页红点，按本机独立计算。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>⏳ 还没做（仍是规则）</h3>
+      <ul>
+        <li>邀请码绑定与解绑、解绑后 30 天数据冻结。</li>
+        <li>整条记录删除的双方确认、待删除箱、回收站 3 天。</li>
+        <li>编辑历史 5 个版本快照与双方确认回滚。</li>
+        <li>真实图片 / 视频 / 音乐 / 语音上传播放，现只有类型标签。</li>
+        <li>日历标记云端同步、自动重复、双方确认删除。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>4. 业务规则与核心逻辑</h3>
+      <div class="rule"><div class="r-no">1. 绑定与解绑</div><p>邀请码全局唯一、一次性使用，绑定成功后立即失效。解绑后共享数据冻结保留 30 天；30 天内可重新绑定恢复；超过 30 天未恢复，共享数据自动删除。</p></div>
+      <div class="rule"><div class="r-no">2. 记录同步提醒</div><p>新增记录后双方通过应用内提醒看到；空记录保存后也提醒对方。</p></div>
+      <div class="rule"><div class="r-no">3. 回滚规则</div><p>任一方可发起回滚，选择一条历史版本；双方各自确认后才真正回滚；确认前发起方可取消；回滚成功后记录一条「回滚」历史；回滚前当前版本进入版本回收站保留 3 天可恢复；回滚使用的旧历史版本删除，避免重复占名额。</p></div>
+      <div class="rule"><div class="r-no">4. 单个内容元素删除</div><p>任何一方都能直接删除，不需要双方确认，会留下编辑历史。</p></div>
+      <div class="rule"><div class="r-no">5. 整条记录删除</div><p>任一方发起删除后记录进入「待删除箱」，对方收到应用内提示；另一方确认删除后才真正删除；发起方在对方确认前可取消删除，记录恢复正常；待删除期间记录可查看、默认不可编辑；双方确认删除后进入回收站保留 3 天，3 天内可恢复，3 天后永久删除。</p></div>
+      <div class="rule"><div class="r-no">6. 在一起时间</div><p>任意一方可设置「在一起开始日期」，设置后立即生效、双方可见；主页自动显示从开始日期到今天「在一起多少天」；不做每日打卡。</p></div>
+      <div class="rule"><div class="r-no">7. 日历标记删除</div><p>需双方确认；确认前发起方可取消；另一方确认后立即永久删除，不进入回收站。</p></div>
+      <div class="rule"><div class="r-no">8. 日历自动重复</div><p>默认手动标记；可设置每天 / 每周 / 每月 / 每年 / 自定义间隔天数，可设置结束日期；设置方可随时取消自动重复，不需要双方同意；取消自动重复不等于删除已有标记；自动重复标记支持「只改 / 删这一次」或「改 / 删整个系列」。</p></div>
+      <div class="rule"><div class="r-no">9. 提醒规则</div><p>只做应用内提醒，不做系统推送、不做聊天。新增记录后主页显示红点、记录列表对应记录标「新」；红点与「新」标记按双方各自独立计算。主页红点进入记录列表后消除；单条「新」标记查看过该条记录后消除；提供「全部已读」按钮。</p></div>
+    </div>
+
+    <div class="card">
+      <h3>5. 异常与边界情况</h3>
+      <table>
+        <tr><th>场景</th><th>处理方式</th></tr>
+        <tr><td>URL / key 填错</td><td>连接失败并提示检查 Settings → API</td></tr>
+        <tr><td>没执行建表 SQL</td><td>提示「表不存在」，请在 SQL Editor 里先建表</td></tr>
+        <tr><td>RLS 未放行</td><td>提示「row-level security」，需补 select / insert policy</td></tr>
+        <tr><td>实时未开启</td><td>退化为 30 秒轮询，仍能拉到新记录</td></tr>
+        <tr><td>邀请码已被使用</td><td>提示邀请码已失效，需对方重新生成（未实现）</td></tr>
+        <tr><td>解绑后 30 天内重新绑定</td><td>恢复冻结的共享数据（未实现）</td></tr>
+        <tr><td>同步延迟 / 断线</td><td>实时通道断开自动重连 + 轮询兜底，保证最终一致</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>6. 验收标准</h3>
+      <ol>
+        <li>一方生成邀请码、另一方输入后成功绑定，邀请码随即失效。（未实现）</li>
+        <li>双方均可添加自由内容流记录（含多种媒体、可空记录），对方通过应用内红点与「新」标记收到提醒。（部分实现：纯文字，红点已生效）</li>
+        <li>记录列表支持按类型筛选与关键词搜索，点击进入详情查看完整内容。（已实现）</li>
+        <li>双方均可编辑任意记录，编辑后显示「已编辑」标记，编辑历史保留 5 个版本。（编辑已实现，历史未实现）</li>
+        <li>回滚需双方各自确认后生效，回滚前版本进入版本回收站保留 3 天。（未实现）</li>
+        <li>整条记录删除需双方确认，进入回收站保留 3 天；单个内容元素可单方删除并留痕。（未实现，当前为直接删除）</li>
+        <li>设置在一起开始日期后主页正确显示在一起天数；日历支持标记与自动重复。（天数已实现，日历仅本机）</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h3>7. 本期不实现功能</h3>
+      <ul>
+        <li>聊天功能、系统推送通知。</li>
+        <li>每日打卡功能。</li>
+        <li>图片 / 视频 / 音乐 / 语音的真实上传与播放（需要 Supabase Storage）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 底部 Tab -->
+  <div class="tabbar" id="tabbar">
+    <div class="tab active" data-v="view-home" onclick="go('view-home')"><span class="t-ic">🏡</span>主页</div>
+    <div class="tab" data-v="view-records" onclick="go('view-records')"><span class="t-ic">📖</span>记录<span class="dot" id="home-dot" style="display:none"></span></div>
+    <div class="tab" data-v="view-calendar" onclick="go('view-calendar')"><span class="t-ic">📅</span>日历</div>
+    <div class="tab" data-v="view-settings" onclick="go('view-settings')"><span class="t-ic">👤</span>我的</div>
+  </div>
+
+  <!-- 弹窗 -->
+  <div class="mask" id="mask">
+    <div class="dialog">
+      <h3 id="dlg-title">提示</h3>
+      <p class="muted" id="dlg-body"></p>
+      <div class="d-btns">
+        <button class="btn btn-soft" id="dlg-cancel">取消</button>
+        <button class="btn btn-primary" id="dlg-ok">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* =========================================================
+   秒达 · 情侣记录（云端同步版）
+   数据表：public.records (id, content, from_name, kind, created_at)
+   配置存在 localStorage，密钥不进代码、不进仓库
+   ========================================================= */
+
+var LS = {
+  cfg:'msn_cfg_v1',
+  nick:'msn_nick_v1',
+  anniv:'msn_anniv_v1',
+  read:'msn_read_v1',
+  marks:'msn_marks_v1'
+};
+
+function lsGet(k, def){
+  try{ var v = localStorage.getItem(k); return v===null ? def : JSON.parse(v); }
+  catch(e){ return def; }
+}
+function lsSet(k, v){
+  try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){}
+}
+
+var sb = null;
+var ch = null;
+var notes = [];          /* 当前记录的数组，来源：Supabase 或演示数据 */
+var demo = false;
+var conn = 'idle';       /* idle | connecting | ok | warn | bad */
+var pollTimer = null;
+var currentId = null;
+var filterKind = 'all';
+var composeKind = '文字';
+var editingId = null;
+var readIds = lsGet(LS.read, []) || [];
+var marks = lsGet(LS.marks, {}) || {};
+
+/* ---------- 通用 UI ---------- */
+function toast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+}
+
+function go(v){
+  document.querySelectorAll('.view').forEach(function(el){ el.classList.remove('active'); });
+  var target = document.getElementById(v);
+  if(target){ target.classList.add('active'); target.scrollTop = 0; }
+  document.querySelectorAll('.tab').forEach(function(t){
+    t.classList.toggle('active', t.getAttribute('data-v') === v);
+  });
+  if(v === 'view-records'){ renderRecords(); }
+  if(v === 'view-home'){ renderHome(); }
+  if(v === 'view-calendar'){ renderCalendar(); }
+  if(v === 'view-settings'){ renderSettings(); }
+}
+
+function showDlg(title, body, okText, cb){
+  document.getElementById('dlg-title').textContent = title;
+  document.getElementById('dlg-body').textContent = body;
+  document.getElementById('dlg-ok').textContent = okText || '确认';
+  document.getElementById('mask').classList.add('show');
+  document.getElementById('dlg-ok').onclick = function(){
+    document.getElementById('mask').classList.remove('show');
+    if(cb) cb();
+  };
+  document.getElementById('dlg-cancel').onclick = function(){
+    document.getElementById('mask').classList.remove('show');
+  };
+}
+
+/* ---------- 配置与连接 ---------- */
+function normUrl(u){ return (u || '').trim().replace(/\/+$/, ''); }
+
+function validCfg(url, key){
+  if(!/^https?:\/\/.+/.test(url)) return 'Project URL 不对，应该是 https://xxxx.supabase.co';
+  if(key.length < 30) return 'anon key 看起来太短了，复制完整那一串';
+  return '';
+}
+
+function saveCfg(){
+  var url = normUrl(document.getElementById('cfg-url').value);
+  var key = (document.getElementById('cfg-key').value || '').trim();
+  var err = validCfg(url, key);
+  if(err){ toast(err); return; }
+  lsSet(LS.cfg, { url:url, key:key });
+  go('view-home');
+  connect(true);
+}
+
+function connect(notify){
+  var cfg = lsGet(LS.cfg, null);
+  if(!cfg){ go('view-setup'); return; }
+  if(!window.supabase){ toast('Supabase 库没加载成功，检查网络或代理后刷新'); return; }
+  demo = false;
+  setConn('connecting', '连接中…');
+  try{
+    sb = window.supabase.createClient(cfg.url, cfg.key, {
+      auth:{ persistSession:false, autoRefreshToken:false }
+    });
+  }catch(e){
+    setConn('bad', '初始化失败');
+    toast('初始化失败：' + (e && e.message || e));
+    return;
+  }
+  loadNotes(false, notify);
+  subscribe();
+  startPolling();
+  renderSettings();
+}
+
+function reconnect(){
+  if(!sb){ connect(true); return; }
+  subscribe();
+  refresh(true);
+}
+
+function changeCfg(){
+  go('view-setup');
+  var cfg = lsGet(LS.cfg, null);
+  if(cfg){
+    document.getElementById('cfg-url').value = cfg.url;
+    document.getElementById('cfg-key').value = '';
+  }
+}
+
+function setConn(level, text){
+  conn = level;
+  var pill = document.getElementById('conn-pill');
+  if(pill){ pill.className = 'pill ' + (level==='ok'?'ok':(level==='connecting'||level==='warn'?'warn':(level==='bad'?'bad':''))); }
+  var tx = document.getElementById('conn-text');
+  if(tx) tx.textContent = text;
+  var sub = document.getElementById('home-sub');
+  if(sub){
+    if(demo) sub.textContent = '演示模式 · 数据不写云端';
+    else if(level === 'ok') sub.textContent = '已连接云端 · 实时同步中';
+    else if(level === 'connecting') sub.textContent = '正在连接云端…';
+    else if(level === 'warn') sub.textContent = '实时通道异常，已改用轮询';
+    else if(level === 'bad') sub.textContent = '连接有问题，去「我的」检查配置';
+    else sub.textContent = '还未连接';
+  }
+}
+
+function explain(err){
+  var m = (err && (err.message || err.error_description)) || String(err || '');
+  if(/row-level security|violates row-level/i.test(m)) return '数据库没放行读写：去 Supabase SQL Editor 执行配置里的 create policy 语句';
+  if(/does not exist|schema cache|Could not find the table/i.test(m)) return '表还没建好：先在 SQL Editor 执行配置里的建表语句';
+  if(/Failed to fetch|NetworkError|fetch failed/i.test(m)) return '连不上 Supabase：检查 URL 是否正确、网络/代理是否放行';
+  if(/Invalid API key|JWT/i.test(m)) return 'anon key 不对：去 Settings → API 重新复制 anon public';
+  return m || '未知错误';
+}
+
+async function loadNotes(silent, notify){
+  if(!sb) return;
+  try{
+    var res = await sb.from('records').select('*').order('created_at', { ascending:false }).limit(200);
+    if(res.error){
+      setConn('bad', '读取失败');
+      if(notify || !silent) toast(explain(res.error));
+      console.warn('[records] load error', res.error);
+      return;
+    }
+    notes = (res.data || []).map(normalizeRow);
+    if(conn !== 'ok' && conn !== 'warn') setConn('ok', '已连接');
+    renderAll();
+  }catch(e){
+    setConn('bad', '读取失败');
+    if(!silent) toast(explain(e));
+  }
+}
+
+function normalizeRow(r){
+  return {
+    id: r.id,
+    content: (r.content === null || r.content === undefined) ? '' : String(r.content),
+    from_name: r.from_name || '匿名',
+    kind: r.kind || '文字',
+    created_at: r.created_at
+  };
+}
+
+function subscribe(){
+  if(!sb) return;
+  try{ if(ch) sb.removeChannel(ch); }catch(e){}
+  ch = sb.channel('records-live')
+    .on('postgres_changes', { event:'*', schema:'public', table:'records' }, function(payload){
+      if(payload.eventType === 'INSERT'){
+        var row = normalizeRow(payload.new);
+        if(!notes.some(function(n){ return String(n.id) === String(row.id); })) notes.unshift(row);
+      }else if(payload.eventType === 'UPDATE'){
+        var row2 = normalizeRow(payload.new);
+        notes = notes.map(function(n){ return String(n.id) === String(row2.id) ? row2 : n; });
+      }else if(payload.eventType === 'DELETE'){
+        var oldId = payload.old && payload.old.id;
+        notes = notes.filter(function(n){ return String(n.id) !== String(oldId); });
+        if(String(currentId) === String(oldId)){ currentId = null; go('view-records'); }
+      }
+      setConn('ok', '已连接');
+      renderAll();
+    })
+    .subscribe(function(status){
+      if(status === 'SUBSCRIBED'){ setConn('ok', '已连接'); loadNotes(true, false); }
+      else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT'){
+        setConn('warn', '实时重连中');
+      }else if(status === 'CLOSED'){
+        /* 手动关闭，忽略 */
+      }
+    });
+}
+
+function startPolling(){
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(function(){
+    if(!sb || demo) return;
+    if(document.hidden) return;
+    loadNotes(true, false);   /* 实时没开也能兜底拉到新数据 */
+  }, 30000);
+}
+
+function refresh(showToast){
+  if(demo){ toast('演示数据不会更新'); return; }
+  if(!sb){ connect(true); return; }
+  loadNotes(false, false).then(function(){ if(showToast) toast('已拉取最新'); });
+}
+
+/* ---------- 演示模式 ---------- */
+function startDemo(){
+  demo = true;
+  sb = null;
+  notes = [
+    { id:'d1', content:'今天一起去吃了那家藏在巷子里的小火锅，店里的糖蒜超好吃～', from_name:'小A', kind:'文字', created_at:new Date(Date.now()-3600*1000).toISOString() },
+    { id:'d2', content:'下雨天窝在家里看电影，点了两杯奶茶。', from_name:'小宝', kind:'音乐', created_at:new Date(Date.now()-26*3600*1000).toISOString() },
+    { id:'d3', content:'', from_name:'小A', kind:'图片', created_at:new Date(Date.now()-3*24*3600*1000).toISOString() }
+  ];
+  setConn('idle', '演示模式');
+  go('view-home');
+  renderAll();
+  toast('这是本地演示数据，配置 Supabase 后才是真同步');
+}
+
+/* ---------- 昵称 / 纪念日 ---------- */
+function nickname(){
+  var n = lsGet(LS.nick, '');
+  return (n && n.trim()) ? n.trim() : '匿名';
+}
+function saveNick(v){
+  lsSet(LS.nick, (v || '').trim());
+  toast('昵称已保存：' + nickname());
+  renderAll();
+}
+function anniversary(){
+  return lsGet(LS.anniv, '2025-02-14') || '2025-02-14';
+}
+function setAnniversary(v){
+  if(!v) return;
+  lsSet(LS.anniv, v);
+  renderHome();
+  toast('开始日期已保存（本机）');
+}
+function daysBetween(a, b){
+  var ms = new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00');
+  return Math.max(0, Math.floor(ms / 86400000));
+}
+
+/* ---------- 时间格式 ---------- */
+function fmtTime(iso){
+  if(!iso) return '';
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  var now = new Date();
+  var hh = String(d.getHours()).padStart(2,'0');
+  var mi = String(d.getMinutes()).padStart(2,'0');
+  var y = new Date(now.getTime()); y.setDate(now.getDate() - 1);
+  if(d.toDateString() === now.toDateString()) return '今天 ' + hh + ':' + mi;
+  if(d.toDateString() === y.toDateString()) return '昨天 ' + hh + ':' + mi;
+  return (d.getMonth()+1) + '-' + d.getDate() + ' ' + hh + ':' + mi;
+}
+
+/* ---------- 未读 ---------- */
+function isUnread(n){
+  return readIds.indexOf(String(n.id)) === -1;
+}
+function markRead(id){
+  if(isUnread({id:id})){
+    readIds.push(String(id));
+    if(readIds.length > 400) readIds = readIds.slice(-400);
+    lsSet(LS.read, readIds);
+  }
+}
+function markAllRead(){
+  notes.forEach(function(n){ markRead(n.id); });
+  renderAll();
+  toast('已全部标为已读');
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll(){
+  renderHome();
+  renderRecords();
+  renderTabDot();
+  if(document.getElementById('view-settings').classList.contains('active')) renderSettings();
+  if(document.getElementById('view-detail').classList.contains('active') && currentId) renderDetail();
+}
+
+function renderTabDot(){
+  var dot = document.getElementById('home-dot');
+  if(!dot) return;
+  var has = notes.some(isUnread);
+  dot.style.display = has ? 'block' : 'none';
+}
+
+function recCard(n){
+  var text = n.content && n.content.trim()
+    ? (n.content.length > 32 ? n.content.slice(0,32) + '…' : n.content)
+    : '空记录';
+  var badges = '';
+  if(isUnread(n)) badges += '<span class="badge-new">新</span>';
+  if(n.from_name === nickname()) badges += '<span class="badge-mine">我</span>';
+  return '<div class="rec" data-id="' + n.id + '">' +
+    '<div class="r-top"><div class="r-date">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) + '</div>' +
+    '<div style="display:flex;gap:6px">' + badges + '</div></div>' +
+    '<div class="r-text">' + escapeHtml(text) + '</div>' +
+    (n.kind && n.kind !== '文字' ? '<div class="r-media">' + escapeHtml(n.kind) + ' ×1</div>' : '') +
+  '</div>';
+}
+
+function escapeHtml(s){
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function bindCards(scope){
+  scope.querySelectorAll('.rec').forEach(function(el){
+    el.onclick = function(){ openDetail(el.getAttribute('data-id')); };
+  });
+}
+
+function renderHome(){
+  var d = daysBetween(anniversary(), new Date().toISOString().slice(0,10));
+  document.getElementById('together-days').textContent = d + ' 天';
+  var sinceEl = document.getElementById('together-since');
+  sinceEl.textContent = '始于 ' + anniversary() + ' · 点击可修改';
+  sinceEl.onclick = function(){ go('view-settings'); };
+
+  var box = document.getElementById('home-latest');
+  var latest = notes.slice(0, 3);
+  if(latest.length){
+    box.innerHTML = latest.map(recCard).join('');
+    bindCards(box);
+  }else{
+    box.innerHTML = '<div class="empty">' + (demo || sb ? '还没有记录，写下第一条吧～' : '还没有连接云端，去配置一下') + '</div>';
+  }
+  renderAnniversary();
+  renderTabDot();
+}
+
+function goSearch(){
+  go('view-records');
+  setTimeout(function(){ var el = document.getElementById('rec-search'); if(el){ el.focus(); } }, 80);
+}
+
+function renderAnniversary(){
+  var box = document.getElementById('home-anniv');
+  if(!box) return;
+  var today = new Date();
+  var today0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  var best = null;
+  Object.keys(marks).forEach(function(k){
+    var p = k.split('-');
+    if(p.length !== 3) return;
+    var mm = parseInt(p[1],10), dd = parseInt(p[2],10);
+    if(!mm || !dd) return;
+    var date = new Date(today.getFullYear(), mm-1, dd);
+    if(date < today0) date = new Date(today.getFullYear()+1, mm-1, dd);
+    var diff = Math.round((date - today0)/86400000);
+    if(!best || diff < best.diff){ best = { mm:mm, dd:dd, diff:diff, emoji:marks[k] || '🎀' }; }
+  });
+  if(!best){
+    box.innerHTML = '<div class="anniv-card" onclick="go(\'view-calendar\')"><div class="a-ic">🎀</div><div><div class="a-t">还没有纪念日标记</div><div class="a-s">去日历标记纪念日、生日等重要日子</div></div><div class="a-go">去标记 ›</div></div>';
+    return;
+  }
+  var tip = best.diff === 0 ? '就是今天，记得庆祝哦 🎉' : ('还有 ' + best.diff + ' 天');
+  box.innerHTML = '<div class="anniv-card" onclick="go(\'view-calendar\')"><div class="a-ic">' + best.emoji + '</div><div><div class="a-t">最近纪念日 · ' + best.mm + '月' + best.dd + '日</div><div class="a-s">' + tip + '</div></div><div class="a-go">日历 ›</div></div>';
+}
+
+function renderRecords(){
+  var kwEl = document.getElementById('rec-search');
+  var kw = kwEl ? (kwEl.value || '').trim().toLowerCase() : '';
+  var list = notes.filter(function(n){
+    var okKind = (filterKind === 'all') || (n.kind === filterKind);
+    var okKw = !kw || (n.content || '').toLowerCase().indexOf(kw) > -1 || (n.from_name || '').toLowerCase().indexOf(kw) > -1;
+    return okKind && okKw;
+  });
+  var box = document.getElementById('rec-list');
+  if(!box) return;
+  box.innerHTML = list.length
+    ? list.map(recCard).join('')
+    : '<div class="empty">' + (notes.length ? '暂无符合条件的记录' : '还没有记录，点右下角写一条') + '</div>';
+  bindCards(box);
+}
+
+function openDetail(id){
+  currentId = id;
+  markRead(id);
+  renderDetail();
+  go('view-detail');
+  renderTabDot();
+}
+
+function renderDetail(){
+  var n = notes.filter(function(x){ return String(x.id) === String(currentId); })[0];
+  var box = document.getElementById('detail-body');
+  if(!n){ box.innerHTML = '<div class="empty">这条记录已经不在了</div>'; return; }
+  box.innerHTML =
+    '<div class="r-date" style="margin-bottom:8px">' + fmtTime(n.created_at) + ' · ' + escapeHtml(n.from_name) +
+      ' · <span class="tag mint">' + escapeHtml(n.kind || '文字') + '</span></div>' +
+    '<div style="font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-word">' +
+      (n.content && n.content.trim() ? escapeHtml(n.content) : '<span class="muted">空记录</span>') + '</div>' +
+    '<p class="muted" style="margin-top:14px">ID ' + escapeHtml(String(n.id)) + '</p>';
+}
+
+function askDelete(){
+  if(!currentId){ toast('先选一条记录'); return; }
+  if(demo){ toast('演示模式不能删除'); return; }
+  showDlg('删除这条记录', '会直接从云端删除，双方设备同时消失，不进回收站。', '确认删除', function(){
+    deleteNote(currentId);
+  });
+}
+
+async function deleteNote(id){
+  if(!sb){ toast('没有连接云端'); return; }
+  try{
+    var res = await sb.from('records').delete().eq('id', id);
+    if(res.error){ toast(explain(res.error)); return; }
+    notes = notes.filter(function(n){ return String(n.id) !== String(id); });
+    currentId = null;
+    toast('已删除');
+    go('view-records');
+    renderAll();
+  }catch(e){ toast('删除失败：' + explain(e)); }
+}
+
+/* ---------- 写 / 编辑 ---------- */
+function openCompose(id){
+  editingId = id || null;
+  document.getElementById('compose-title').textContent = id ? '编辑记录' : '写一条';
+  document.getElementById('compose-send').textContent = id ? '保存' : '发送';
+  var text = '';
+  if(id){
+    var n = notes.filter(function(x){ return String(x.id) === String(id); })[0];
+    text = n ? n.content : '';
+    composeKind = (n && n.kind) || '文字';
+  }else{
+    composeKind = '文字';
+  }
+  document.getElementById('edit-text').value = text;
+  syncKindChips();
+  go('view-compose');
+}
+
+function syncKindChips(){
+  document.querySelectorAll('#kindbar .chip').forEach(function(c){
+    c.classList.toggle('active', c.getAttribute('data-k') === composeKind);
+  });
+}
+
+async function submitNote(){
+  if(demo){ toast('演示模式不能发送，先配置 Supabase'); return; }
+  if(!sb){ toast('还没连接云端，去「我的」检查配置'); return; }
+
+  var content = document.getElementById('edit-text').value || '';
+  var btn = document.getElementById('compose-send');
+  btn.disabled = true;
+  btn.textContent = '处理中…';
+
+  var ok = false;
+  try{
+    if(editingId){
+      var up = await sb.from('records').update({ content:content }).eq('id', editingId);
+      if(up.error && /Could not find the 'kind'|column/i.test(up.error.message||'')) {
+        /* 表结构没有额外列时，退回只更新 content */
+      }
+      if(up.error){ toast(explain(up.error)); }
+      else{
+        notes = notes.map(function(n){
+          return String(n.id) === String(editingId) ? Object.assign({}, n, { content:content }) : n;
+        });
+        ok = true;
+        toast('已保存，对方刷新即见');
+      }
+    }else{
+      var payload = { content: content, from_name: nickname(), kind: composeKind };
+      var ins = await sb.from('records').insert([payload]).select();
+      if(ins.error && /Could not find the 'kind' column|schema cache/i.test(ins.error.message || '')){
+        /* 老表没有 kind 列：退回三字段写法 */
+        var p2 = { content: content, from_name: nickname() };
+        ins = await sb.from('records').insert([p2]).select();
+      }
+      if(ins.error){ toast(explain(ins.error)); }
+      else{
+        var row = ins.data && ins.data[0] ? normalizeRow(ins.data[0]) : null;
+        if(row){
+          markRead(row.id);
+          if(!notes.some(function(n){ return String(n.id) === String(row.id); })) notes.unshift(row);
+        }
+        ok = true;
+        toast('已发送 · 对方会实时收到');
+        document.getElementById('edit-text').value = '';
+        renderAll();
+      }
+    }
+    if(ok){ go('view-records'); renderAll(); }
+  }catch(e){
+    toast('发送失败：' + explain(e));
+  }finally{
+    btn.disabled = false;
+    btn.textContent = editingId ? '保存' : '发送';
+  }
+}
+
+/* ---------- 设置 ---------- */
+function renderSettings(){
+  var ni = document.getElementById('nick-input');
+  if(ni) ni.value = lsGet(LS.nick, '');
+  var ai = document.getElementById('anniversary');
+  if(ai) ai.value = anniversary();
+  var echo = document.getElementById('cfg-echo');
+  var cfg = lsGet(LS.cfg, null);
+  if(echo){
+    if(demo) echo.textContent = '演示模式：没有连接任何数据库。';
+    else if(cfg) echo.textContent = '项目：' + cfg.url + ' · key 前 6 位 ' + cfg.key.slice(0,6) + '…';
+    else echo.textContent = '还没有配置，点「更换配置」去填。';
+  }
+  var texts = { idle:'未连接', connecting:'连接中', ok:'已连接', warn:'实时异常', bad:'连接失败' };
+  var pill = document.getElementById('conn-pill');
+  if(pill) pill.className = 'pill ' + (conn==='ok'?'ok':(conn==='connecting'||conn==='warn'?'warn':(conn==='bad'?'bad':'')));
+  var ct = document.getElementById('conn-text');
+  if(ct) ct.textContent = demo ? '演示模式' : (texts[conn] || '未知');
+}
+
+/* ---------- 日历（本机） ---------- */
+function renderCalendar(){
+  var now = new Date();
+  var y = now.getFullYear(), m = now.getMonth();
+  document.getElementById('cal-month').textContent = y + ' 年 ' + (m+1) + ' 月';
+  var grid = document.getElementById('cal-grid');
+  var html = ['日','一','二','三','四','五','六'].map(function(d){
+    return '<div class="dow">' + d + '</div>';
+  }).join('');
+  var first = new Date(y, m, 1).getDay();
+  var days = new Date(y, m+1, 0).getDate();
+  for(var i=0;i<first;i++) html += '<div></div>';
+  for(var d=1;d<=days;d++){
+    var key = y + '-' + String(m+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    var mk = marks[key];
+    var today = d === now.getDate();
+    html += '<div class="cal-day ' + (mk?'mark':'') + ' ' + (today?'today':'') + '" data-key="' + key + '">' +
+      '<span>' + d + '</span>' + (mk ? '<span class="m-ic">' + mk + '</span>' : '') + '</div>';
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll('.cal-day').forEach(function(el){
+    el.onclick = function(){ toggleMark(el.getAttribute('data-key')); };
+  });
+
+  var list = Object.keys(marks).sort();
+  var box = document.getElementById('mark-list');
+  box.innerHTML = list.length ? list.map(function(k){
+    return '<div class="rule"><div class="r-no">' + k + ' ' + marks[k] + '</div><p>本机标记，点日期可删除。</p></div>';
+  }).join('') : '<div class="empty">还没有标记</div>';
+}
+
+function toggleMark(key){
+  if(marks[key]){ delete marks[key]; }
+  else{
+    var dic = ['🎄','🌸','🎂','💗','🎁','🌙'];
+    marks[key] = dic[Object.keys(marks).length % dic.length];
+    toast('已标记 ' + key);
+  }
+  lsSet(LS.marks, marks);
+  renderCalendar();
+}
+
+/* ---------- 复制 SQL ---------- */
+function copySql(){
+  var text = document.getElementById('sql-code').textContent;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){
+      toast('SQL 已复制');
+    }).catch(function(){ fallbackCopy(text); });
+  }else{
+    fallbackCopy(text);
+  }
+}
+function fallbackCopy(text){
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); toast('SQL 已复制'); }
+  catch(e){ toast('复制失败，请手动选中复制'); }
+  document.body.removeChild(ta);
+}
+
+/* ---------- 筛选 chip ---------- */
+document.querySelectorAll('#rec-chips .chip').forEach(function(c){
+  c.onclick = function(){
+    document.querySelectorAll('#rec-chips .chip').forEach(function(x){ x.classList.remove('active'); });
+    c.classList.add('active');
+    filterKind = c.getAttribute('data-t');
+    renderRecords();
+  };
+});
+document.querySelectorAll('#kindbar .chip').forEach(function(c){
+  c.onclick = function(){
+    composeKind = c.getAttribute('data-k');
+    syncKindChips();
+  };
+});
+
+/* ---------- 初始化 ---------- */
+(function init(){
+  if(location.hash.indexOf('demo') > -1){ startDemo(); return; }
+  var cfg = lsGet(LS.cfg, null);
+  renderHome();
+  renderCalendar();
+  renderSettings();
+  if(cfg){
+    go('view-home');
+    connect(false);
+  }else{
+    setConn('idle', '未连接');
+    go('view-setup');
+  }
+})();
+</script>
+</body>
+</html>
