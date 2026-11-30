@@ -402,7 +402,7 @@ alter publication supabase_realtime add table public.records;</div>
 /* =========================================================
    秒达 · 情侣记录（云端同步版）
    数据表：public.records (id, content, from_name, kind, created_at)
-   配置存在 localStorage，密钥不进代码、不进仓库
+   用户配置存在 localStorage；首次打开内置公开 anon key（非 secret）实现免填连接
    ========================================================= */
 
 var LS = {
@@ -411,6 +411,13 @@ var LS = {
   anniv:'msn_anniv_v1',
   read:'msn_read_v1',
   marks:'msn_marks_v1'
+};
+
+/* 内置公开连接配置：anon/publishable key 本就设计为前端公开（绝非 service_role 密钥），
+   数据库 RLS 已对 anon 放行；仅用于让首次打开的设备免粘贴直接连接。用户手动保存的配置优先。 */
+var DEFAULT_CFG = {
+  url: 'https://qxckceswoxdwnmoqnait.supabase.co',
+  key: 'sb_publishable_Fi92t8xSy-0RsZ8LiZRNkQ_5tkbZxIv'
 };
 
 function lsGet(k, def){
@@ -1025,6 +1032,11 @@ document.querySelectorAll('#kindbar .chip').forEach(function(c){
 (function init(){
   if(location.hash.indexOf('demo') > -1){ startDemo(); return; }
   var cfg = lsGet(LS.cfg, null);
+  if(!cfg){
+    /* 首次打开（本机无配置）：写入内置公开配置，打开即用；用户已保存的配置不会被覆盖 */
+    cfg = DEFAULT_CFG;
+    lsSet(LS.cfg, DEFAULT_CFG);
+  }
   renderHome();
   renderCalendar();
   renderSettings();
