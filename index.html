@@ -133,6 +133,8 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 .auth-switch{margin-top:12px;font-size:13px;color:#8a7a8a;}
 .auth-switch a{color:#e0526b;font-weight:700;cursor:pointer;}
 .auth-demo{margin-top:10px;font-size:12px;color:#b3a6b3;cursor:pointer;text-decoration:underline;}
+.auth-links{margin-top:10px;font-size:12px;}
+.auth-links a{color:#b3a6b3;cursor:pointer;text-decoration:underline;}
 .auth-gate.shake .auth-card{animation:authShake .4s;}
 @keyframes authShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
 /* 写记录工具栏（键盘上方小图标） */
@@ -207,18 +209,46 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
 <body>
 <!-- ========== 邮箱登录门 ========== -->
 <div id="auth-gate" class="auth-gate">
-  <form class="auth-card" id="auth-form" onsubmit="submitAuth(event);return false;">
-    <div class="auth-logo">👩‍❤️‍👨</div>
-    <div class="auth-title">情侣小窝</div>
-    <div class="auth-sub" id="auth-sub">登录后同步你们的记录</div>
-    <input class="input" id="auth-email" type="email" autocomplete="email" placeholder="邮箱">
-    <input class="input" id="auth-pwd" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
-    <div class="auth-err" id="auth-err"></div>
-    <button class="btn btn-mint btn-block" id="auth-submit" type="submit">登录</button>
-    <div class="auth-switch" id="auth-switch">没有账号？<a id="auth-toggle" onclick="toggleAuthMode()">注册</a></div>
-    <div class="auth-demo" onclick="enterDemo()">先看演示数据（不联网）</div>
-    <div class="auth-hint">两人用各自邮箱登录 · 数据在云端实时同步</div>
-  </form>
+  <div class="auth-card" id="auth-card">
+    <!-- 登录 / 注册 -->
+    <form id="auth-panel-login" onsubmit="submitAuth(event);return false;">
+      <div class="auth-logo">👩‍❤️‍👨</div>
+      <div class="auth-title">情侣小窝</div>
+      <div class="auth-sub" id="auth-sub">登录后同步你们的记录</div>
+      <input class="input" id="auth-email" type="email" autocomplete="email" placeholder="邮箱">
+      <input class="input" id="auth-pwd" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
+      <div class="auth-err" id="auth-err"></div>
+      <button class="btn btn-mint btn-block" id="auth-submit" type="submit">登录</button>
+      <div class="auth-switch" id="auth-switch">没有账号？<a id="auth-toggle" onclick="toggleAuthMode()">注册</a></div>
+      <div class="auth-links"><a onclick="showForgot()">忘记密码？</a></div>
+      <div class="auth-demo" onclick="enterDemo()">先看演示数据（不联网）</div>
+      <div class="auth-hint">两人用各自邮箱登录 · 数据在云端实时同步</div>
+    </form>
+
+    <!-- 忘记密码：输入邮箱，发送重置链接 -->
+    <form id="auth-panel-forgot" style="display:none" onsubmit="sendReset(event);return false;">
+      <div class="auth-logo">🔑</div>
+      <div class="auth-title">找回密码</div>
+      <div class="auth-sub">输入注册时的邮箱，我们会发一封重置密码的邮件</div>
+      <input class="input" id="forgot-email" type="email" autocomplete="email" placeholder="邮箱">
+      <div class="auth-err" id="forgot-err"></div>
+      <button class="btn btn-mint btn-block" id="forgot-submit" type="submit">发送重置邮件</button>
+      <div class="auth-switch"><a onclick="showLogin()">返回登录</a></div>
+      <div class="auth-hint">没收到可以看看垃圾邮件；同一邮箱 1 分钟内只能发一次</div>
+    </form>
+
+    <!-- 重置密码：点击邮件里的链接跳回本页后自动显示 -->
+    <form id="auth-panel-reset" style="display:none" onsubmit="doReset(event);return false;">
+      <div class="auth-logo">🛡️</div>
+      <div class="auth-title">设置新密码</div>
+      <div class="auth-sub">请输入你的新密码（至少 6 位）</div>
+      <input class="input" id="reset-pwd" type="password" autocomplete="new-password" placeholder="新密码（至少 6 位）">
+      <input class="input" id="reset-pwd2" type="password" autocomplete="new-password" placeholder="确认新密码">
+      <div class="auth-err" id="reset-err"></div>
+      <button class="btn btn-mint btn-block" id="reset-submit" type="submit">确认修改</button>
+      <div class="auth-switch"><a onclick="showLogin()">返回登录</a></div>
+    </form>
+  </div>
 </div>
 <div class="phone">
 
@@ -562,6 +592,24 @@ function lsSet(k, v){
 
 /* ---------- 邮箱登录（Supabase Auth，服务端校验） ---------- */
 var authMode = 'login';   /* login | register */
+var recoveryMode = false; /* 从“重置密码”邮件链接跳回来时为 true */
+var authHooksBound = false;
+var appBooted = false;
+
+/* 监听密码找回事件（supabase-js v2 会在识别邮件里的 recovery token 后触发 PASSWORD_RECOVERY） */
+function setupAuthHooks(client){
+  if(!client || authHooksBound) return;
+  authHooksBound = true;
+  try{
+    client.auth.onAuthStateChange(function(event){
+      if(event === 'PASSWORD_RECOVERY'){
+        recoveryMode = true;
+        showResetPanel();
+      }
+    });
+  }catch(e){}
+}
+
 function ensureClient(){
   if(sb) return sb;
   var cfg = lsGet(LS.cfg, null) || DEFAULT_CFG;
@@ -569,6 +617,7 @@ function ensureClient(){
   sb = window.supabase.createClient(cfg.url, cfg.key, {
     auth:{ persistSession:true, autoRefreshToken:true }
   });
+  setupAuthHooks(sb);
   return sb;
 }
 function toggleAuthMode(){
@@ -604,6 +653,10 @@ function authErrText(err){
   if(/invalid login credentials/i.test(m)) return '邮箱或密码错误';
   if(/already registered|user already exists/i.test(m)) return '该邮箱已注册，请直接登录';
   if(/email not confirmed/i.test(m)) return '邮箱尚未验证，请先查收验证邮件';
+  if(/user not found/i.test(m)) return '该邮箱还没有注册过账号';
+  if(/invalid or has expired|email link is invalid|expired/i.test(m)) return '链接已失效，请重新发送重置邮件';
+  if(/rate limit|security purposes|too many/i.test(m)) return '操作太频繁，请稍等 1 分钟再试';
+  if(/failed to fetch|networkerror|fetch failed/i.test(m)) return '连不上 Supabase：请检查网络或代理';
   if(/password/i.test(m)) return '密码不符合要求（至少 6 位）';
   return m || '登录失败';
 }
@@ -650,6 +703,100 @@ function logout(){
 function enterDemo(){
   hideAuthGate();
   startDemo();
+}
+
+/* ---------- 忘记密码 / 重置密码（Supabase Auth v2） ---------- */
+function setAuthPanel(name){
+  var map = { login:'auth-panel-login', forgot:'auth-panel-forgot', reset:'auth-panel-reset' };
+  Object.keys(map).forEach(function(k){
+    var el = document.getElementById(map[k]);
+    if(el) el.style.display = (k === name) ? 'block' : 'none';
+  });
+}
+function showForgot(){
+  showAuthGate();
+  setAuthPanel('forgot');
+  var e = document.getElementById('forgot-err');
+  if(e){ e.textContent = ''; e.style.color = ''; }
+  var em = document.getElementById('auth-email');
+  var fe = document.getElementById('forgot-email');
+  if(fe && em && em.value) fe.value = em.value.trim();
+}
+function showLogin(){
+  setAuthPanel('login');
+  var e = document.getElementById('auth-err'); if(e) e.textContent = '';
+  if(authMode !== 'login') toggleAuthMode();
+}
+function showResetPanel(){
+  showAuthGate();
+  setAuthPanel('reset');
+  var e = document.getElementById('reset-err'); if(e){ e.textContent = ''; e.style.color = ''; }
+  var p1 = document.getElementById('reset-pwd'); if(p1) p1.value = '';
+  var p2 = document.getElementById('reset-pwd2'); if(p2) p2.value = '';
+  try{ history.replaceState(null, null, location.pathname + location.search); }catch(err){}
+}
+function sendReset(e){
+  if(e && e.preventDefault) e.preventDefault();
+  var email = (document.getElementById('forgot-email').value || '').trim().toLowerCase();
+  var errEl = document.getElementById('forgot-err');
+  var btn = document.getElementById('forgot-submit');
+  if(errEl){ errEl.style.color = ''; errEl.textContent = ''; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ if(errEl) errEl.textContent = '请输入正确的邮箱'; return; }
+  var client = ensureClient();
+  if(!client) return;
+  if(btn){ btn.disabled = true; btn.textContent = '发送中…'; }
+  var done = function(){ if(btn){ btn.disabled = false; btn.textContent = '发送重置邮件'; } };
+  client.auth.resetPasswordForEmail(email, {
+    redirectTo: location.origin + location.pathname
+  }).then(function(res){
+    done();
+    if(res && res.error){ if(errEl) errEl.textContent = authErrText(res.error); return; }
+    if(errEl){ errEl.style.color = '#2F7A66'; errEl.textContent = '重置邮件已发送，请查收邮箱（包括垃圾邮件），点邮件里的链接设置新密码'; }
+  }).catch(function(){
+    done();
+    if(errEl) errEl.textContent = '网络异常，发送失败，请检查网络后重试';
+  });
+}
+function doReset(e){
+  if(e && e.preventDefault) e.preventDefault();
+  var pwd = document.getElementById('reset-pwd').value || '';
+  var pwd2 = document.getElementById('reset-pwd2').value || '';
+  var errEl = document.getElementById('reset-err');
+  if(errEl){ errEl.style.color = ''; errEl.textContent = ''; }
+  if(pwd.length < 6){ if(errEl) errEl.textContent = '密码至少 6 位'; return; }
+  if(pwd !== pwd2){ if(errEl) errEl.textContent = '两次输入的密码不一致'; return; }
+  var client = ensureClient();
+  if(!client) return;
+  var btn = document.getElementById('reset-submit');
+  if(btn){ btn.disabled = true; btn.textContent = '保存中…'; }
+  var done = function(){ if(btn){ btn.disabled = false; btn.textContent = '确认修改'; } };
+  client.auth.updateUser({ password: pwd }).then(function(res){
+    done();
+    if(res && res.error){ if(errEl) errEl.textContent = authErrText(res.error); return; }
+    toast('密码已修改，正在进入…');
+    setTimeout(function(){ recoveryMode = false; onAuthed(); }, 700);
+  }).catch(function(){
+    done();
+    if(errEl) errEl.textContent = '修改失败，请检查网络后重试';
+  });
+}
+/* 重置邮件链接过期/被使用时，Supabase 会在地址栏 hash 里带 error_description */
+function handleAuthUrlError(){
+  var h = location.hash || '';
+  if(!h || !/(?:^|[#&])error=/.test(h)) return false;
+  var desc = '';
+  try{
+    var m = h.match(/error_description=([^&]*)/);
+    if(m) desc = decodeURIComponent(m[1].replace(/\+/g, ' '));
+  }catch(e){}
+  showAuthGate();
+  setAuthPanel('login');
+  var errEl = document.getElementById('auth-err');
+  if(errEl) errEl.textContent = /expired|invalid/i.test(desc)
+    ? '重置链接已失效或已被使用，请重新点“忘记密码？”发送一封新的'
+    : (desc || '链接无效，请重新发送重置邮件');
+  try{ history.replaceState(null, null, location.pathname + location.search); }catch(e){}
+  return true;
 }
 
 var sb = null;
@@ -737,6 +884,7 @@ function connect(notify){
       sb = window.supabase.createClient(cfg.url, cfg.key, {
         auth:{ persistSession:true, autoRefreshToken:true }
       });
+      setupAuthHooks(sb);
     }
   }catch(e){
     setConn('bad', '初始化失败');
@@ -1656,6 +1804,8 @@ document.querySelectorAll('#kindbar .chip').forEach(function(c){
 /* ---------- 初始化（先过访问密码门，再启动应用） ---------- */
 function bootApp(){
   if(location.hash.indexOf('demo') > -1){ startDemo(); return; }
+  if(appBooted) return;
+  appBooted = true;
   var cfg = lsGet(LS.cfg, null);
   if(!cfg){
     /* 首次打开（本机无配置）：写入内置公开配置，打开即用；用户已保存的配置不会被覆盖 */
@@ -1677,9 +1827,20 @@ function bootApp(){
 (function init(){
   var client = ensureClient();
   if(!client){ return; }
+  if(handleAuthUrlError()) return;
+  var hashIsRecovery = /type=recovery/.test(location.hash || '');
+  if(hashIsRecovery) recoveryMode = true;
   client.auth.getSession().then(function(res){
     var session = res && res.data && res.data.session;
-    if(session){
+    if(recoveryMode || hashIsRecovery){
+      /* 从“重置密码”邮件跳回来：只显示设置新密码面板，不启动应用 */
+      if(session){ showResetPanel(); }
+      else {
+        showAuthGate(); setAuthPanel('login');
+        var e = document.getElementById('auth-err');
+        if(e) e.textContent = '重置链接无效或已过期，请重新点“忘记密码？”发送一封新的';
+      }
+    }else if(session){
       hideAuthGate();
       bootApp();
     }else{
