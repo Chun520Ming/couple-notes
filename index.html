@@ -241,7 +241,7 @@ li{font-size:13px;line-height:1.8;margin-bottom:6px}
     <form id="auth-panel-reset" style="display:none" onsubmit="doReset(event);return false;">
       <div class="auth-logo">🛡️</div>
       <div class="auth-title">设置新密码</div>
-      <div class="auth-sub">请输入你的新密码（至少 6 位）</div>
+      <div class="auth-sub">请输入你的新密码（至少 6 位，不能和原来的密码相同）</div>
       <input class="input" id="reset-pwd" type="password" autocomplete="new-password" placeholder="新密码（至少 6 位）">
       <input class="input" id="reset-pwd2" type="password" autocomplete="new-password" placeholder="确认新密码">
       <div class="auth-err" id="reset-err"></div>
@@ -657,7 +657,10 @@ function authErrText(err){
   if(/invalid or has expired|email link is invalid|expired/i.test(m)) return '链接已失效，请重新发送重置邮件';
   if(/rate limit|security purposes|too many/i.test(m)) return '操作太频繁，请稍等 1 分钟再试';
   if(/failed to fetch|networkerror|fetch failed/i.test(m)) return '连不上 Supabase：请检查网络或代理';
-  if(/password/i.test(m)) return '密码不符合要求（至少 6 位）';
+  if(/same password|should be different from the old password/i.test(m)) return '新密码不能和原来的密码相同，请换一个新密码';
+  if(/weak|leaked|pwned|compromised/i.test(m)) return '这个密码太简单或已泄露，请换一个更复杂的密码';
+  if(/should be at least|at least \d+ char/i.test(m)) return '密码至少 6 位';
+  if(/password/i.test(m)) return '密码不符合安全要求：至少 6 位，且不能与旧密码相同';
   return m || '登录失败';
 }
 function submitAuth(e){
@@ -723,6 +726,7 @@ function showForgot(){
   if(fe && em && em.value) fe.value = em.value.trim();
 }
 function showLogin(){
+  try{ sessionStorage.removeItem('msn_recovery'); }catch(e){}
   setAuthPanel('login');
   var e = document.getElementById('auth-err'); if(e) e.textContent = '';
   if(authMode !== 'login') toggleAuthMode();
@@ -730,6 +734,7 @@ function showLogin(){
 function showResetPanel(){
   showAuthGate();
   setAuthPanel('reset');
+  try{ sessionStorage.setItem('msn_recovery', '1'); }catch(e){}
   var e = document.getElementById('reset-err'); if(e){ e.textContent = ''; e.style.color = ''; }
   var p1 = document.getElementById('reset-pwd'); if(p1) p1.value = '';
   var p2 = document.getElementById('reset-pwd2'); if(p2) p2.value = '';
@@ -773,8 +778,11 @@ function doReset(e){
   client.auth.updateUser({ password: pwd }).then(function(res){
     done();
     if(res && res.error){ if(errEl) errEl.textContent = authErrText(res.error); return; }
-    toast('密码已修改，正在进入…');
-    setTimeout(function(){ recoveryMode = false; onAuthed(); }, 700);
+    else{
+      toast('密码已修改，正在进入…');
+      try{ sessionStorage.removeItem('msn_recovery'); }catch(err){}
+      setTimeout(function(){ recoveryMode = false; onAuthed(); }, 700);
+    }
   }).catch(function(){
     done();
     if(errEl) errEl.textContent = '修改失败，请检查网络后重试';
@@ -1829,6 +1837,7 @@ function bootApp(){
   if(!client){ return; }
   if(handleAuthUrlError()) return;
   var hashIsRecovery = /type=recovery/.test(location.hash || '');
+  try{ if(sessionStorage.getItem('msn_recovery') === '1') recoveryMode = true; }catch(e){}
   if(hashIsRecovery) recoveryMode = true;
   client.auth.getSession().then(function(res){
     var session = res && res.data && res.data.session;
